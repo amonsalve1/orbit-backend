@@ -4,6 +4,13 @@ from flask_sqlalchemy import SQLAlchemy
 
 db = SQLAlchemy()
 
+memberships = db.Table(
+    "memberships",
+    db.Model.metadata,
+    db.Column("group_id", db.Integer, db.ForeignKey("groups.id")),
+    db.Column("user_id", db.Integer, db.ForeignKey("users.id")),
+)
+
 
 class User(db.Model):
     __tablename__ = "users"
@@ -23,6 +30,7 @@ class User(db.Model):
     last_feed_at = db.Column(db.Integer)
     items = db.relationship("Item", cascade="delete")
     home_dates = db.relationship("HomeDate", cascade="delete")
+    groups = db.relationship("Group", secondary=memberships, back_populates="members")
 
     def __init__(self, **kwargs):
         self.name = kwargs.get("name")
@@ -334,4 +342,99 @@ class QuestionAnswer(db.Model):
             "question_id": self.question_id,
             "user_id": self.user_id,
             "text": self.text,
+        }
+
+
+class Group(db.Model):
+    __tablename__ = "groups"
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    name = db.Column(db.String, nullable=False)
+    timezone = db.Column(db.String)
+    members = db.relationship("User", secondary=memberships, back_populates="groups")
+    prompts = db.relationship("Prompt", cascade="delete")
+
+    def __init__(self, **kwargs):
+        self.name = kwargs.get("name")
+        self.timezone = kwargs.get("timezone")
+
+    def serialize(self):
+        return {
+            "id": self.id,
+            "name": self.name,
+            "timezone": self.timezone,
+            "members": [m.simple_serialize() for m in self.members],
+        }
+
+
+class Prompt(db.Model):
+    __tablename__ = "prompts"
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    group_id = db.Column(db.Integer, db.ForeignKey("groups.id"), nullable=False)
+    text = db.Column(db.String, nullable=False)
+    week_start = db.Column(db.Date, nullable=False)
+    answers = db.relationship("Answer", cascade="delete")
+    episode = db.relationship("Episode", uselist=False, cascade="delete")
+
+    def __init__(self, **kwargs):
+        self.group_id = kwargs.get("group_id")
+        self.text = kwargs.get("text")
+        self.week_start = kwargs.get("week_start")
+
+    def serialize(self):
+        return {
+            "id": self.id,
+            "group_id": self.group_id,
+            "text": self.text,
+            "week_start": self.week_start.isoformat(),
+            "answers": [a.serialize() for a in self.answers],
+        }
+
+
+class Answer(db.Model):
+    __tablename__ = "answers"
+    __table_args__ = (db.UniqueConstraint("prompt_id", "user_id"),)
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    prompt_id = db.Column(db.Integer, db.ForeignKey("prompts.id"), nullable=False)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    photo_url = db.Column(db.String)
+    audio_url = db.Column(db.String)
+    timestamp = db.Column(db.Integer, nullable=False)
+    user = db.relationship("User")
+
+    def __init__(self, **kwargs):
+        self.prompt_id = kwargs.get("prompt_id")
+        self.user_id = kwargs.get("user_id")
+        self.photo_url = kwargs.get("photo_url")
+        self.audio_url = kwargs.get("audio_url")
+        self.timestamp = int(time.time())
+
+    def serialize(self):
+        return {
+            "id": self.id,
+            "prompt_id": self.prompt_id,
+            "user": self.user.simple_serialize(),
+            "photo_url": self.photo_url,
+            "audio_url": self.audio_url,
+            "timestamp": self.timestamp,
+        }
+
+
+class Episode(db.Model):
+    __tablename__ = "episodes"
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    prompt_id = db.Column(db.Integer, db.ForeignKey("prompts.id"), nullable=False, unique=True)
+    audio_url = db.Column(db.String, nullable=False)
+    duration = db.Column(db.Integer)
+
+    def __init__(self, **kwargs):
+        self.prompt_id = kwargs.get("prompt_id")
+        self.audio_url = kwargs.get("audio_url")
+        self.duration = kwargs.get("duration")
+
+    def serialize(self):
+        return {
+            "id": self.id,
+            "prompt_id": self.prompt_id,
+            "audio_url": self.audio_url,
+            "duration": self.duration,
         }
