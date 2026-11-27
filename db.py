@@ -22,6 +22,7 @@ class User(db.Model):
     push_token = db.Column(db.String)
     last_feed_at = db.Column(db.Integer)
     items = db.relationship("Item", cascade="delete")
+    home_dates = db.relationship("HomeDate", cascade="delete")
 
     def __init__(self, **kwargs):
         self.name = kwargs.get("name")
@@ -101,6 +102,53 @@ class Event(db.Model):
             "kind": self.kind,
             "ref_id": self.ref_id,
             "timestamp": self.timestamp,
+        }
+
+
+class HomeDate(db.Model):
+    __tablename__ = "home_dates"
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    start_date = db.Column(db.Date, nullable=False)
+    end_date = db.Column(db.Date, nullable=False)
+
+    def __init__(self, **kwargs):
+        self.user_id = kwargs.get("user_id")
+        self.start_date = kwargs.get("start_date")
+        self.end_date = kwargs.get("end_date")
+
+    def serialize(self):
+        return {
+            "id": self.id,
+            "user_id": self.user_id,
+            "start_date": self.start_date.isoformat(),
+            "end_date": self.end_date.isoformat(),
+        }
+
+
+class Plan(db.Model):
+    __tablename__ = "plans"
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    creator_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    friend_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    title = db.Column(db.String, nullable=False)
+    date = db.Column(db.Date)
+    creator = db.relationship("User", foreign_keys=[creator_id])
+    friend = db.relationship("User", foreign_keys=[friend_id])
+
+    def __init__(self, **kwargs):
+        self.creator_id = kwargs.get("creator_id")
+        self.friend_id = kwargs.get("friend_id")
+        self.title = kwargs.get("title")
+        self.date = kwargs.get("date")
+
+    def serialize(self):
+        return {
+            "id": self.id,
+            "creator": self.creator.simple_serialize(),
+            "friend": self.friend.simple_serialize(),
+            "title": self.title,
+            "date": self.date.isoformat() if self.date else None,
         }
 
 
@@ -238,4 +286,52 @@ class Send(db.Model):
             "locked": locked,
             "verdict": self.verdict,
             "timestamp": self.timestamp,
+        }
+
+
+class Question(db.Model):
+    __tablename__ = "questions"
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    pair_key = db.Column(db.String, nullable=False, index=True)
+    text = db.Column(db.String, nullable=False)
+    answers = db.relationship("QuestionAnswer", cascade="delete")
+
+    def __init__(self, **kwargs):
+        self.pair_key = kwargs.get("pair_key")
+        self.text = kwargs.get("text")
+
+    def serialize(self, viewer_id):
+        mine = None
+        theirs = None
+        for answer in self.answers:
+            if answer.user_id == viewer_id:
+                mine = answer.text
+            else:
+                theirs = answer.text
+        return {
+            "id": self.id,
+            "text": self.text,
+            "mine": mine,
+            "theirs": theirs if mine is not None else None,
+        }
+
+
+class QuestionAnswer(db.Model):
+    __tablename__ = "question_answers"
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    question_id = db.Column(db.Integer, db.ForeignKey("questions.id"), nullable=False)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    text = db.Column(db.String, nullable=False)
+
+    def __init__(self, **kwargs):
+        self.question_id = kwargs.get("question_id")
+        self.user_id = kwargs.get("user_id")
+        self.text = kwargs.get("text")
+
+    def serialize(self):
+        return {
+            "id": self.id,
+            "question_id": self.question_id,
+            "user_id": self.user_id,
+            "text": self.text,
         }
