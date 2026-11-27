@@ -21,6 +21,7 @@ class User(db.Model):
     refresh_token = db.Column(db.String, unique=True)
     push_token = db.Column(db.String)
     last_feed_at = db.Column(db.Integer)
+    items = db.relationship("Item", cascade="delete")
 
     def __init__(self, **kwargs):
         self.name = kwargs.get("name")
@@ -99,5 +100,142 @@ class Event(db.Model):
             "target_id": self.target_id,
             "kind": self.kind,
             "ref_id": self.ref_id,
+            "timestamp": self.timestamp,
+        }
+
+
+class Catalog(db.Model):
+    __tablename__ = "catalog"
+    __table_args__ = (db.UniqueConstraint("source", "source_id"),)
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    kind = db.Column(db.String, nullable=False)
+    source = db.Column(db.String, nullable=False)
+    source_id = db.Column(db.String, nullable=False)
+    title = db.Column(db.String, nullable=False)
+    subtitle = db.Column(db.String)
+    image_url = db.Column(db.String)
+
+    def __init__(self, **kwargs):
+        self.kind = kwargs.get("kind")
+        self.source = kwargs.get("source")
+        self.source_id = kwargs.get("source_id")
+        self.title = kwargs.get("title")
+        self.subtitle = kwargs.get("subtitle")
+        self.image_url = kwargs.get("image_url")
+
+    def serialize(self):
+        return {
+            "id": self.id,
+            "kind": self.kind,
+            "title": self.title,
+            "subtitle": self.subtitle,
+            "image_url": self.image_url,
+        }
+
+
+class SearchCache(db.Model):
+    __tablename__ = "search_cache"
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    kind = db.Column(db.String, nullable=False)
+    query = db.Column(db.String, nullable=False)
+    result_ids = db.Column(db.JSON, nullable=False)
+    fetched_at = db.Column(db.Integer, nullable=False)
+
+    def __init__(self, **kwargs):
+        self.kind = kwargs.get("kind")
+        self.query = kwargs.get("query")
+        self.result_ids = kwargs.get("result_ids")
+        self.fetched_at = int(time.time())
+
+    def serialize(self):
+        return {
+            "id": self.id,
+            "kind": self.kind,
+            "query": self.query,
+            "result_ids": self.result_ids,
+            "fetched_at": self.fetched_at,
+        }
+
+
+class Item(db.Model):
+    __tablename__ = "items"
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    shelf = db.Column(db.String, nullable=False)
+    catalog_id = db.Column(db.Integer, db.ForeignKey("catalog.id"), nullable=False)
+    timestamp = db.Column(db.Integer, nullable=False)
+    catalog = db.relationship("Catalog")
+    replies = db.relationship("Reply", cascade="delete")
+
+    def __init__(self, **kwargs):
+        self.user_id = kwargs.get("user_id")
+        self.shelf = kwargs.get("shelf")
+        self.catalog_id = kwargs.get("catalog_id")
+        self.timestamp = int(time.time())
+
+    def serialize(self):
+        return {
+            "id": self.id,
+            "shelf": self.shelf,
+            "item": self.catalog.serialize(),
+            "timestamp": self.timestamp,
+        }
+
+
+class Reply(db.Model):
+    __tablename__ = "replies"
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    item_id = db.Column(db.Integer, db.ForeignKey("items.id"), nullable=False)
+    sender_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    text = db.Column(db.String, nullable=False)
+    timestamp = db.Column(db.Integer, nullable=False)
+    sender = db.relationship("User")
+
+    def __init__(self, **kwargs):
+        self.item_id = kwargs.get("item_id")
+        self.sender_id = kwargs.get("sender_id")
+        self.text = kwargs.get("text")
+        self.timestamp = int(time.time())
+
+    def serialize(self):
+        return {
+            "id": self.id,
+            "item_id": self.item_id,
+            "sender": self.sender.simple_serialize(),
+            "text": self.text,
+            "timestamp": self.timestamp,
+        }
+
+
+class Send(db.Model):
+    __tablename__ = "sends"
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    sender_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    receiver_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    catalog_id = db.Column(db.Integer, db.ForeignKey("catalog.id"), nullable=False)
+    note = db.Column(db.String)
+    verdict = db.Column(db.String)
+    timestamp = db.Column(db.Integer, nullable=False)
+    sender = db.relationship("User", foreign_keys=[sender_id])
+    receiver = db.relationship("User", foreign_keys=[receiver_id])
+    catalog = db.relationship("Catalog")
+
+    def __init__(self, **kwargs):
+        self.sender_id = kwargs.get("sender_id")
+        self.receiver_id = kwargs.get("receiver_id")
+        self.catalog_id = kwargs.get("catalog_id")
+        self.note = kwargs.get("note")
+        self.timestamp = int(time.time())
+
+    def serialize(self, viewer_id):
+        locked = viewer_id != self.sender_id and self.verdict is None
+        return {
+            "id": self.id,
+            "sender": self.sender.simple_serialize(),
+            "receiver": self.receiver.simple_serialize(),
+            "item": self.catalog.serialize(),
+            "note": None if locked else self.note,
+            "locked": locked,
+            "verdict": self.verdict,
             "timestamp": self.timestamp,
         }
