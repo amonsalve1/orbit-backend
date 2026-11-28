@@ -3,7 +3,7 @@ from functools import wraps
 
 from flask import request
 
-from db import User
+from db import db, User, Event
 
 
 def success_response(data, code=200):
@@ -36,3 +36,19 @@ def require_user(route):
         return route(user, *args, **kwargs)
 
     return wrapper
+
+
+def pair_key(user_a_id, user_b_id):
+    return "%d:%d" % (min(user_a_id, user_b_id), max(user_a_id, user_b_id))
+
+
+def log_event(actor_id, target_id, kind, ref_id):
+    event = Event(
+        actor_id=actor_id,
+        target_id=target_id,
+        pair_key=pair_key(actor_id, target_id),
+        kind=kind,
+        ref_id=ref_id,
+    )
+    db.session.add(event)
+    return event
