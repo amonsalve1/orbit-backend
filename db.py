@@ -1,5 +1,9 @@
+import datetime
+import hashlib
+import os
 import time
 
+import bcrypt
 from flask_sqlalchemy import SQLAlchemy
 
 db = SQLAlchemy()
@@ -35,10 +39,36 @@ class User(db.Model):
     def __init__(self, **kwargs):
         self.name = kwargs.get("name")
         self.username = kwargs.get("username")
-        self.password_digest = kwargs.get("password_digest")
+        self.password_digest = bcrypt.hashpw(kwargs.get("password").encode("utf8"), bcrypt.gensalt(rounds=13)).decode("utf8")
         self.college = kwargs.get("college")
         self.city = kwargs.get("city")
         self.timezone = kwargs.get("timezone")
+        self.renew_session()
+
+    def _urlsafe_base_64(self):
+        return hashlib.sha1(os.urandom(64)).hexdigest()
+
+    def renew_session(self):
+        self.session_token = self._urlsafe_base_64()
+        self.session_expiration = datetime.datetime.now() + datetime.timedelta(days=1)
+        self.refresh_token = self._urlsafe_base_64()
+
+    def verify_password(self, password):
+        return bcrypt.checkpw(password.encode("utf8"), self.password_digest.encode("utf8"))
+
+    def verify_session_token(self, session_token):
+        return session_token == self.session_token and datetime.datetime.now() < self.session_expiration
+
+    def verify_refresh_token(self, refresh_token):
+        return refresh_token == self.refresh_token
+
+    def session_serialize(self):
+        return {
+            "user": self.serialize(),
+            "session_token": self.session_token,
+            "session_expiration": int(self.session_expiration.timestamp()),
+            "refresh_token": self.refresh_token,
+        }
 
     def serialize(self):
         return {
