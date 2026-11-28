@@ -3,6 +3,7 @@ import os
 from flask import Flask
 
 from db import db
+from routes.auth import auth_bp
 
 app = Flask(__name__)
 db_filename = "orbit.db"
@@ -12,6 +13,7 @@ app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 app.config["SQLALCHEMY_ECHO"] = True
 
 db.init_app(app)
+app.register_blueprint(auth_bp)
 with app.app_context():
     db.create_all()
 
