@@ -5,6 +5,7 @@ from flask import Flask
 from db import db
 from routes.auth import auth_bp
 from routes.friends import friends_bp
+from routes.search import search_bp
 
 app = Flask(__name__)
 db_filename = "orbit.db"
@@ -16,6 +17,7 @@ app.config["SQLALCHEMY_ECHO"] = True
 db.init_app(app)
 app.register_blueprint(auth_bp)
 app.register_blueprint(friends_bp)
+app.register_blueprint(search_bp)
 with app.app_context():
     db.create_all()
 

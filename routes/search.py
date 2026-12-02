@@ -1,0 +1,25 @@
+import requests
+from flask import Blueprint, request
+
+from services.search import PROVIDERS, search
+from utils import success_response, failure_response, require_user
+
+search_bp = Blueprint("search", __name__)
+
+
+@search_bp.route("/api/search/", methods=["GET"])
+@require_user
+def search_catalog(user):
+    kind = request.args.get("kind")
+    query = request.args.get("q")
+    if kind is None:
+        return failure_response("Missing kind", 400)
+    if query is None or not query.strip():
+        return failure_response("Missing q", 400)
+    if kind not in PROVIDERS:
+        return failure_response("Invalid kind", 400)
+    try:
+        rows = search(kind, query)
+    except requests.RequestException:
+        return failure_response("Search provider failed", 502)
+    return success_response({"results": [row.serialize() for row in rows]})
