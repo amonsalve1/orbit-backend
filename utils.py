@@ -1,9 +1,10 @@
+import datetime
 import json
 from functools import wraps
 
 from flask import request
 
-from db import db, User, Event
+from db import db, User, Event, Friendship
 
 
 def success_response(data, code=200):
@@ -52,3 +53,36 @@ def log_event(actor_id, target_id, kind, ref_id):
     )
     db.session.add(event)
     return event
+
+
+def find_friendship(user_a_id, user_b_id):
+    return Friendship.query.filter(
+        db.or_(
+            db.and_(Friendship.sender_id == user_a_id, Friendship.receiver_id == user_b_id),
+            db.and_(Friendship.sender_id == user_b_id, Friendship.receiver_id == user_a_id),
+        ),
+        Friendship.accepted.isnot(False),
+    ).first()
+
+
+def are_friends(user_a_id, user_b_id):
+    friendship = find_friendship(user_a_id, user_b_id)
+    return friendship is not None and friendship.accepted is True
+
+
+def overlap(user_a, user_b):
+    today = datetime.date.today()
+    best = None
+    for a in user_a.home_dates:
+        for b in user_b.home_dates:
+            start = max(a.start_date, b.start_date)
+            end = min(a.end_date, b.end_date)
+            if start <= end and end >= today and (best is None or start < best[0]):
+                best = (start, end)
+    if best is None:
+        return None
+    return {
+        "start": best[0].isoformat(),
+        "end": best[1].isoformat(),
+        "days": (best[1] - best[0]).days + 1,
+    }

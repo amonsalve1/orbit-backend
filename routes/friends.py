@@ -4,19 +4,9 @@ import time
 from flask import Blueprint, request
 
 from db import db, User, Friendship, Event, Item, Reply, Send
-from utils import success_response, failure_response, require_user, pair_key
+from utils import success_response, failure_response, require_user, pair_key, find_friendship
 
 friends_bp = Blueprint("friends", __name__)
-
-
-def find_friendship(user_a_id, user_b_id):
-    return Friendship.query.filter(
-        db.or_(
-            db.and_(Friendship.sender_id == user_a_id, Friendship.receiver_id == user_b_id),
-            db.and_(Friendship.sender_id == user_b_id, Friendship.receiver_id == user_a_id),
-        ),
-        Friendship.accepted.isnot(False),
-    ).first()
 
 
 @friends_bp.route("/api/friends/", methods=["GET"])
