@@ -1,7 +1,7 @@
 import requests
 from flask import Blueprint, request
 
-from services.search import PROVIDERS, search
+from services.search import PROVIDERS, search, is_configured
 from utils import success_response, failure_response, require_user
 
 search_bp = Blueprint("search", __name__)
@@ -18,6 +18,8 @@ def search_catalog(user):
         return failure_response("Missing q", 400)
     if kind not in PROVIDERS:
         return failure_response("Invalid kind", 400)
+    if not is_configured(kind):
+        return failure_response("%s search not configured" % kind.capitalize(), 503)
     try:
         rows = search(kind, query)
     except requests.RequestException:

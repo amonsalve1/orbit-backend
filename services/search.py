@@ -1,3 +1,5 @@
+import os
+
 import requests
 
 from db import db, Catalog, SearchCache
@@ -56,7 +58,32 @@ def search_books(query):
     return rows
 
 
-PROVIDERS = {"music": search_music, "book": search_books}
+def search_games(query):
+    response = requests.get(
+        "https://api.rawg.io/api/games",
+        params={"key": os.environ.get("RAWG_API_KEY"), "search": query, "page_size": 20},
+        timeout=10,
+    )
+    response.raise_for_status()
+    rows = []
+    for result in response.json()["results"]:
+        rows.append(upsert_catalog(
+            "game",
+            "rawg",
+            str(result["id"]),
+            result["name"],
+            (result.get("released") or "")[:4] or None,
+            result.get("background_image"),
+        ))
+    return rows
+
+
+PROVIDERS = {"music": search_music, "book": search_books, "game": search_games}
+API_KEYS = {"game": "RAWG_API_KEY"}
+
+
+def is_configured(kind):
+    return kind not in API_KEYS or bool(os.environ.get(API_KEYS[kind]))
 
 
 def normalise(query):
