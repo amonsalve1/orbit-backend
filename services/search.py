@@ -35,7 +35,28 @@ def search_music(query):
     return rows
 
 
-PROVIDERS = {"music": search_music}
+def search_books(query):
+    response = requests.get(
+        "https://openlibrary.org/search.json",
+        params={"q": query, "limit": 20, "fields": "key,title,author_name,cover_i"},
+        timeout=10,
+    )
+    response.raise_for_status()
+    rows = []
+    for result in response.json()["docs"]:
+        cover_id = result.get("cover_i")
+        rows.append(upsert_catalog(
+            "book",
+            "openlibrary",
+            result["key"],
+            result["title"],
+            ", ".join(dict.fromkeys(result.get("author_name", []))) or None,
+            "https://covers.openlibrary.org/b/id/%d-M.jpg" % cover_id if cover_id else None,
+        ))
+    return rows
+
+
+PROVIDERS = {"music": search_music, "book": search_books}
 
 
 def search(kind, query):
