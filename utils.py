@@ -15,6 +15,23 @@ def failure_response(message, code=404):
     return json.dumps({"error": message}), code
 
 
+def get_json_body():
+    """Returns the request body as a dict, or None if it is not a JSON object like {"key": "value"}."""
+    try:
+        body = json.loads(request.data)
+    except ValueError:
+        return None
+    if not isinstance(body, dict):
+        return None
+    return body
+
+
+def is_id(value):
+    """True if value is a whole number that could be a database id. True/False don't count,
+    and neither do numbers too big for SQLite to store."""
+    return isinstance(value, int) and not isinstance(value, bool) and 0 < value < 2**63
+
+
 def extract_token(request):
     auth_header = request.headers.get("Authorization")
     if auth_header is None:

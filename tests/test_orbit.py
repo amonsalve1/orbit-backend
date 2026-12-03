@@ -361,3 +361,48 @@ class DashboardTests(OrbitBase):
         self.assertNotIn(self.eve.id, [e["friend_id"] for e in data["orbit"]])
         # zach's request to sam is still pending, even though zach is friends with eve.
         self.assertEqual(self.dashboard(self.zach)["pending_requests"], [])
+
+
+class MalformedBodyTests(OrbitBase):
+    def raw(self, method, path, data):
+        headers = {"Authorization": "Bearer " + self.sam.session_token}
+        response = self.client.open(path, method=method, headers=headers, data=data)
+        return response.status_code
+
+    def test_every_new_write_endpoint_rejects_bad_bodies(self):
+        _, item = self.request("POST", "/api/shelf/", self.sam, {"catalog_id": self.song.id, "shelf": "now"})
+        _, plan = self.request("POST", "/api/plans/", self.sam, {"friend_id": self.dani.id, "title": "x"})
+        _, home = self.request("POST", "/api/home-dates/", self.sam, {"start_date": days_from_now(1), "end_date": days_from_now(2)})
+        endpoints = [
+            ("POST", "/api/shelf/"),
+            ("PATCH", "/api/shelf/%d/" % item["id"]),
+            ("POST", "/api/plans/"),
+            ("PATCH", "/api/plans/%d/" % plan["id"]),
+            ("POST", "/api/home-dates/"),
+            ("PATCH", "/api/home-dates/%d/" % home["id"]),
+            ("POST", "/api/friendships/%d/interactions/" % self.sam_dani.id),
+            ("PATCH", "/api/friendships/%d/" % self.sam_dani.id),
+        ]
+        bad_bodies = ["", "not json", "{\"shelf\": ", "[1, 2]", "\"text\"", "5", "null", b"\xff\xfe"]
+        for method, path in endpoints:
+            for data in bad_bodies:
+                self.assertEqual(self.raw(method, path, data), 400, "%s %s %r" % (method, path, data))
+
+    def test_bad_id_types(self):
+        for value in [True, "1", 1.0, [1], {"id": 1}, 0, -1, 2**70]:
+            code, _ = self.request("POST", "/api/shelf/", self.sam, {"catalog_id": value, "shelf": "now"})
+            self.assertEqual(code, 400, value)
+            code, _ = self.request("POST", "/api/plans/", self.sam, {"friend_id": value, "title": "x"})
+            self.assertEqual(code, 400, value)
+        _, shelf = self.request("GET", "/api/shelf/", self.sam)
+        _, plans = self.request("GET", "/api/plans/", self.sam)
+        self.assertEqual(shelf["items"], [])
+        self.assertEqual(plans["plans"], [])
+
+    def test_check_in_goal_limits(self):
+        for value in [366, 10**30]:
+            code, _ = self.request("PATCH", "/api/friendships/%d/" % self.sam_dani.id, self.sam, {"check_in_days": value})
+            self.assertEqual(code, 400, value)
+        for value in [1, 365]:
+            code, _ = self.request("PATCH", "/api/friendships/%d/" % self.sam_dani.id, self.sam, {"check_in_days": value})
+            self.assertEqual(code, 200, value)

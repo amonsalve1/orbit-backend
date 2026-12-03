@@ -1,9 +1,7 @@
-import json
-
-from flask import Blueprint, request
+from flask import Blueprint
 
 from db import db, Catalog, Item
-from utils import success_response, failure_response, require_user
+from utils import success_response, failure_response, require_user, get_json_body, is_id
 
 shelf_bp = Blueprint("shelf", __name__)
 
@@ -18,11 +16,13 @@ def get_shelf(user):
 @shelf_bp.route("/api/shelf/", methods=["POST"])
 @require_user
 def add_to_shelf(user):
-    body = json.loads(request.data)
+    body = get_json_body()
+    if body is None:
+        return failure_response("Request body must be a JSON object", 400)
     catalog_id = body.get("catalog_id")
     shelf = body.get("shelf")
-    if catalog_id is None:
-        return failure_response("Missing catalog_id", 400)
+    if not is_id(catalog_id):
+        return failure_response("Missing or invalid catalog_id", 400)
     if not isinstance(shelf, str) or not shelf.strip():
         return failure_response("Missing shelf", 400)
     catalog = Catalog.query.filter_by(id=catalog_id).first()
@@ -44,7 +44,9 @@ def update_shelf_item(user, item_id):
         return failure_response("Shelf item not found")
     if item.user_id != user.id:
         return failure_response("Not your shelf item", 403)
-    body = json.loads(request.data)
+    body = get_json_body()
+    if body is None:
+        return failure_response("Request body must be a JSON object", 400)
     shelf = body.get("shelf")
     if not isinstance(shelf, str) or not shelf.strip():
         return failure_response("Missing shelf", 400)

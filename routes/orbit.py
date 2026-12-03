@@ -1,11 +1,10 @@
 import datetime
-import json
 import time
 
-from flask import Blueprint, request
+from flask import Blueprint
 
 from db import db, Event, Friendship, Interaction, Question
-from utils import success_response, failure_response, require_user, pair_key, accepted_friendships, friendship_error
+from utils import success_response, failure_response, require_user, pair_key, accepted_friendships, friendship_error, get_json_body
 
 orbit_bp = Blueprint("orbit", __name__)
 
@@ -99,11 +98,15 @@ def update_check_in_goal(user, friendship_id):
     error = friendship_error(user, friendship)
     if error is not None:
         return error
-    body = json.loads(request.data)
+    body = get_json_body()
+    if body is None:
+        return failure_response("Request body must be a JSON object", 400)
     check_in_days = body.get("check_in_days")
     # bool is a subclass of int in Python, so rule out true/false explicitly.
-    if not isinstance(check_in_days, int) or isinstance(check_in_days, bool) or check_in_days < 1:
-        return failure_response("check_in_days must be a positive integer", 400)
+    if not isinstance(check_in_days, int) or isinstance(check_in_days, bool):
+        return failure_response("check_in_days must be a whole number from 1 to 365", 400)
+    if check_in_days < 1 or check_in_days > 365:
+        return failure_response("check_in_days must be a whole number from 1 to 365", 400)
     friendship.check_in_days = check_in_days
     db.session.commit()
     return success_response(friendship.serialize())
