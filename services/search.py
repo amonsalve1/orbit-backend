@@ -78,8 +78,30 @@ def search_games(query):
     return rows
 
 
-PROVIDERS = {"music": search_music, "book": search_books, "game": search_games}
-API_KEYS = {"game": "RAWG_API_KEY"}
+def search_shows(query):
+    response = requests.get(
+        "https://api.themoviedb.org/3/search/tv",
+        params={"query": query},
+        headers={"Authorization": "Bearer %s" % os.environ.get("TMDB_TOKEN")},
+        timeout=10,
+    )
+    response.raise_for_status()
+    rows = []
+    for result in response.json()["results"]:
+        poster_path = result.get("poster_path")
+        rows.append(upsert_catalog(
+            "show",
+            "tmdb",
+            str(result["id"]),
+            result["name"],
+            (result.get("first_air_date") or "")[:4] or None,
+            "https://image.tmdb.org/t/p/w500%s" % poster_path if poster_path else None,
+        ))
+    return rows
+
+
+PROVIDERS = {"music": search_music, "book": search_books, "game": search_games, "show": search_shows}
+API_KEYS = {"game": "RAWG_API_KEY", "show": "TMDB_TOKEN"}
 
 
 def is_configured(kind):
