@@ -14,6 +14,7 @@ from routes.orbit import orbit_bp
 from routes.pages import pages_bp
 from routes.plans import plans_bp
 from routes.questions import questions_bp
+from routes.replies import replies_bp
 from routes.search import search_bp
 from routes.sends import sends_bp
 from routes.shelf import shelf_bp
@@ -36,6 +37,7 @@ app.register_blueprint(search_bp)
 app.register_blueprint(sends_bp)
 app.register_blueprint(groups_bp)
 app.register_blueprint(answers_bp)
+app.register_blueprint(replies_bp)
 app.register_blueprint(shelf_bp)
 app.register_blueprint(plans_bp)
 app.register_blueprint(home_dates_bp)
