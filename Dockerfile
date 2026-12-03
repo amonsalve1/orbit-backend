@@ -8,4 +8,4 @@ RUN pip3 install -r requirements.txt
 
 COPY . .
 
-CMD ["python3", "app.py"]
+CMD ["gunicorn", "-w", "1", "--threads", "100", "-b", "0.0.0.0:8000", "app:app"]
