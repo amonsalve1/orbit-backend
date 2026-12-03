@@ -12,16 +12,19 @@ def other_person(plan, user):
     return plan.friend_id if plan.creator_id == user.id else plan.creator_id
 
 
-@plans_bp.route("/api/plans/", methods=["GET"])
-@require_user
-def get_plans(user):
+def plans_for(user):
     # Plans with a date come first, soonest first; plans without a date go last.
-    plans = (
+    return (
         Plan.query.filter(db.or_(Plan.creator_id == user.id, Plan.friend_id == user.id))
         .order_by(Plan.date.is_(None), Plan.date, Plan.id)
         .all()
     )
-    return success_response({"plans": [plan.serialize() for plan in plans]})
+
+
+@plans_bp.route("/api/plans/", methods=["GET"])
+@require_user
+def get_plans(user):
+    return success_response({"plans": [plan.serialize() for plan in plans_for(user)]})
 
 
 @plans_bp.route("/api/plans/", methods=["POST"])

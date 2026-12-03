@@ -4,8 +4,11 @@ from flask import Flask
 
 from db import db
 from routes.auth import auth_bp
+from routes.dashboard import dashboard_bp
 from routes.friends import friends_bp
 from routes.home_dates import home_dates_bp
+from routes.interactions import interactions_bp
+from routes.orbit import orbit_bp
 from routes.pages import pages_bp
 from routes.plans import plans_bp
 from routes.questions import questions_bp
@@ -32,6 +35,9 @@ app.register_blueprint(sends_bp)
 app.register_blueprint(shelf_bp)
 app.register_blueprint(plans_bp)
 app.register_blueprint(home_dates_bp)
+app.register_blueprint(orbit_bp)
+app.register_blueprint(interactions_bp)
+app.register_blueprint(dashboard_bp)
 with app.app_context():
     db.create_all()
 

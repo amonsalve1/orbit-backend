@@ -80,6 +80,38 @@ def parse_date(value):
         return None
 
 
+def parse_timestamp(value):
+    """Turns an ISO 8601 string like "2026-12-03T10:00:00" into a Unix timestamp, or None if it is not valid.
+    Times without a timezone are treated as UTC."""
+    if not isinstance(value, str):
+        return None
+    try:
+        moment = datetime.datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=datetime.timezone.utc)
+    return int(moment.timestamp())
+
+
+def accepted_friendships(user_id):
+    return Friendship.query.filter(
+        db.or_(Friendship.sender_id == user_id, Friendship.receiver_id == user_id),
+        Friendship.accepted == True,
+    ).all()
+
+
+def friendship_error(user, friendship):
+    """Returns an error response if the user can't use this friendship, otherwise None."""
+    if friendship is None:
+        return failure_response("Friendship not found")
+    if user.id not in (friendship.sender_id, friendship.receiver_id):
+        return failure_response("Not your friendship", 403)
+    if friendship.accepted is not True:
+        return failure_response("Friendship not accepted", 403)
+    return None
+
+
 def overlap(user_a, user_b):
     today = datetime.date.today()
     best = None

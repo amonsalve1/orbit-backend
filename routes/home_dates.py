@@ -2,8 +2,8 @@ import json
 
 from flask import Blueprint, request
 
-from db import db, User, Friendship, HomeDate
-from utils import success_response, failure_response, require_user, parse_date, overlap
+from db import db, User, HomeDate
+from utils import success_response, failure_response, require_user, parse_date, overlap, accepted_friendships
 
 home_dates_bp = Blueprint("home_dates", __name__)
 
@@ -78,13 +78,9 @@ def delete_home_date(user, home_date_id):
     return success_response(data)
 
 
-@home_dates_bp.route("/api/overlaps/", methods=["GET"])
-@require_user
-def get_overlaps(user):
-    friendships = Friendship.query.filter(
-        db.or_(Friendship.sender_id == user.id, Friendship.receiver_id == user.id),
-        Friendship.accepted == True,
-    ).all()
+def friend_overlaps(user):
+    """The soonest upcoming home-date overlap with each accepted friend, soonest first."""
+    friendships = accepted_friendships(user.id)
     friend_ids = [f.receiver_id if f.sender_id == user.id else f.sender_id for f in friendships]
     friends = User.query.filter(User.id.in_(friend_ids)).all()
 
@@ -100,4 +96,10 @@ def get_overlaps(user):
                 "days": result["days"],
             })
     overlaps.sort(key=lambda o: o["start_date"])
-    return success_response({"overlaps": overlaps})
+    return overlaps
+
+
+@home_dates_bp.route("/api/overlaps/", methods=["GET"])
+@require_user
+def get_overlaps(user):
+    return success_response({"overlaps": friend_overlaps(user)})

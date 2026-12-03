@@ -1,0 +1,109 @@
+import datetime
+import json
+import time
+
+from flask import Blueprint, request
+
+from db import db, Event, Friendship, Interaction, Question
+from utils import success_response, failure_response, require_user, pair_key, accepted_friendships, friendship_error
+
+orbit_bp = Blueprint("orbit", __name__)
+
+DEFAULT_CHECK_IN_DAYS = 14
+
+# Events that need both friends to take part. Plans and pulses are made by one
+# person, so they don't count.
+MEANINGFUL_EVENTS = ["verdict", "answer"]
+
+
+def last_connected(friendship):
+    """Returns the Unix timestamp of the most recent meaningful interaction, or None if there is none."""
+    latest = None
+
+    key = pair_key(friendship.sender_id, friendship.receiver_id)
+    events = Event.query.filter(Event.pair_key == key, Event.kind.in_(MEANINGFUL_EVENTS)).all()
+    for event in events:
+        if event.kind == "answer":
+            # One answer alone is hidden from the friend. It only counts once both have answered.
+            question = Question.query.filter_by(id=event.ref_id).first()
+            if question is None or len(question.answers) < 2:
+                continue
+        if latest is None or event.timestamp > latest:
+            latest = event.timestamp
+
+    interaction = (
+        Interaction.query.filter_by(friendship_id=friendship.id)
+        .order_by(Interaction.occurred_at.desc())
+        .first()
+    )
+    if interaction is not None and (latest is None or interaction.occurred_at > latest):
+        latest = interaction.occurred_at
+
+    return latest
+
+
+def orbit_entry(user, friendship):
+    friend = friendship.receiver if friendship.sender_id == user.id else friendship.sender
+    check_in_days = friendship.check_in_days or DEFAULT_CHECK_IN_DAYS
+
+    latest = last_connected(friendship)
+    has_interacted = latest is not None
+    if not has_interacted:
+        # No interactions yet, so count from when the friendship started.
+        latest = friendship.timestamp
+
+    days_since = max(0, (int(time.time()) - latest) // 86400)
+    overdue_by = max(0, days_since - check_in_days)
+    drift_score = days_since / check_in_days
+
+    if days_since > check_in_days:
+        status = "drifting"
+    elif days_since >= 0.75 * check_in_days:
+        status = "due_soon"
+    else:
+        status = "on_track"
+
+    return {
+        "friendship_id": friendship.id,
+        "friend_id": friend.id,
+        "name": friend.name,
+        "username": friend.username,
+        "mood": friend.mood,
+        "last_connected": datetime.datetime.fromtimestamp(latest, datetime.timezone.utc).isoformat(),
+        "has_interacted": has_interacted,
+        "days_since": days_since,
+        "check_in_days": check_in_days,
+        "overdue_by": overdue_by,
+        "drift_score": round(drift_score, 2),
+        "status": status,
+    }
+
+
+def build_orbit(user):
+    """All accepted friends with their drift info, farthest away first."""
+    entries = [orbit_entry(user, friendship) for friendship in accepted_friendships(user.id)]
+    entries.sort(key=lambda entry: (-entry["drift_score"], entry["name"]))
+    return entries
+
+
+@orbit_bp.route("/api/orbit/", methods=["GET"])
+@require_user
+def get_orbit(user):
+    return success_response({"friends": build_orbit(user)})
+
+
+@orbit_bp.route("/api/friendships/<int:friendship_id>/", methods=["PATCH"])
+@require_user
+def update_check_in_goal(user, friendship_id):
+    friendship = Friendship.query.filter_by(id=friendship_id).first()
+    error = friendship_error(user, friendship)
+    if error is not None:
+        return error
+    body = json.loads(request.data)
+    check_in_days = body.get("check_in_days")
+    # bool is a subclass of int in Python, so rule out true/false explicitly.
+    if not isinstance(check_in_days, int) or isinstance(check_in_days, bool) or check_in_days < 1:
+        return failure_response("check_in_days must be a positive integer", 400)
+    friendship.check_in_days = check_in_days
+    db.session.commit()
+    return success_response(friendship.serialize())
