@@ -6,6 +6,7 @@ from db import db
 from routes.auth import auth_bp
 from routes.dashboard import dashboard_bp
 from routes.friends import friends_bp
+from routes.groups import groups_bp
 from routes.home_dates import home_dates_bp
 from routes.interactions import interactions_bp
 from routes.orbit import orbit_bp
@@ -32,6 +33,7 @@ app.register_blueprint(pages_bp)
 app.register_blueprint(questions_bp)
 app.register_blueprint(search_bp)
 app.register_blueprint(sends_bp)
+app.register_blueprint(groups_bp)
 app.register_blueprint(shelf_bp)
 app.register_blueprint(plans_bp)
 app.register_blueprint(home_dates_bp)
