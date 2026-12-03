@@ -9,6 +9,7 @@ from routes.pages import pages_bp
 from routes.questions import questions_bp
 from routes.search import search_bp
 from routes.sends import sends_bp
+from sockets import socketio
 
 app = Flask(__name__)
 db_filename = "orbit.db"
@@ -18,6 +19,7 @@ app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 app.config["SQLALCHEMY_ECHO"] = True
 
 db.init_app(app)
+socketio.init_app(app)
 app.register_blueprint(auth_bp)
 app.register_blueprint(friends_bp)
 app.register_blueprint(pages_bp)
@@ -29,4 +31,4 @@ with app.app_context():
 
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=8000, debug=True)
+    socketio.run(app, host="0.0.0.0", port=8000, debug=True, allow_unsafe_werkzeug=True)

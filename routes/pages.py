@@ -4,6 +4,7 @@ from flask import Blueprint
 
 from db import db, User, Event, Item, Send, Plan, Question
 from routes.questions import current_question
+from sockets import is_here
 from utils import success_response, failure_response, require_user, pair_key, are_friends, overlap
 
 pages_bp = Blueprint("pages", __name__)
@@ -101,7 +102,7 @@ def get_friend_page(user, user_id):
         "timezone": friend.timezone,
         "mood": friend.mood,
         "signal_days": signal_days,
-        "here_now": False,
+        "here_now": is_here(friend.id),
         "overlap": overlap(user, friend),
         "shelf": shelf,
         "sends": [send.serialize(user.id) for send in sends],

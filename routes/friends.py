@@ -4,6 +4,7 @@ import time
 from flask import Blueprint, request
 
 from db import db, User, Friendship, Event, Item, Reply, Send
+from sockets import is_here
 from utils import success_response, failure_response, require_user, pair_key, find_friendship
 
 friends_bp = Blueprint("friends", __name__)
@@ -49,7 +50,7 @@ def get_friends(user):
             "timezone": friend.timezone,
             "mood": friend.mood,
             "signal_days": (now - last) // 86400 if last is not None else None,
-            "here_now": False,
+            "here_now": is_here(friend.id),
             "has_new": friend.id in has_new,
         })
 
