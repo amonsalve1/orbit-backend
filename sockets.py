@@ -4,6 +4,7 @@ from flask import current_app, request
 from flask_socketio import SocketIO, ConnectionRefusedError, join_room
 
 from db import db, User, Friendship
+from utils import are_friends, log_event
 
 socketio = SocketIO()
 
@@ -79,3 +80,21 @@ def disconnect(reason=None):
         return
     if last_seen.pop(user_id, None) is not None:
         announce(user_id, False)
+
+
+@socketio.on("pulse")
+def pulse(data=None):
+    user_id = sid_users[request.sid]
+    to = (data or {}).get("to")
+    if to is None:
+        return {"error": "Missing to"}
+    receiver = User.query.filter_by(id=to).first()
+    if receiver is None:
+        return {"error": "User not found"}
+    if not are_friends(user_id, receiver.id):
+        return {"error": "Not friends"}
+    user = User.query.filter_by(id=user_id).first()
+    log_event(user_id, receiver.id, "pulse", None)
+    db.session.commit()
+    socketio.emit("pulse", {"from": user.simple_serialize()}, to=str(receiver.id))
+    return {"to": receiver.id}
