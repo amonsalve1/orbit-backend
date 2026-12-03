@@ -1,9 +1,7 @@
-import json
-
-from flask import Blueprint, request
+from flask import Blueprint
 
 from db import db, User, Plan
-from utils import success_response, failure_response, require_user, are_friends, log_event, parse_date
+from utils import success_response, failure_response, require_user, are_friends, log_event, parse_date, get_json_body, is_id
 
 plans_bp = Blueprint("plans", __name__)
 
@@ -30,11 +28,13 @@ def get_plans(user):
 @plans_bp.route("/api/plans/", methods=["POST"])
 @require_user
 def create_plan(user):
-    body = json.loads(request.data)
+    body = get_json_body()
+    if body is None:
+        return failure_response("Request body must be a JSON object", 400)
     friend_id = body.get("friend_id")
     title = body.get("title")
-    if friend_id is None:
-        return failure_response("Missing friend_id", 400)
+    if not is_id(friend_id):
+        return failure_response("Missing or invalid friend_id", 400)
     if not isinstance(title, str) or not title.strip():
         return failure_response("Missing title", 400)
     date = None
@@ -63,7 +63,9 @@ def update_plan(user, plan_id):
         return failure_response("Plan not found")
     if user.id not in (plan.creator_id, plan.friend_id):
         return failure_response("Not your plan", 403)
-    body = json.loads(request.data)
+    body = get_json_body()
+    if body is None:
+        return failure_response("Request body must be a JSON object", 400)
     if "title" in body:
         title = body.get("title")
         if not isinstance(title, str) or not title.strip():

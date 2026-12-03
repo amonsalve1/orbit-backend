@@ -1,10 +1,9 @@
-import json
 import time
 
-from flask import Blueprint, request
+from flask import Blueprint
 
 from db import db, Friendship, Interaction
-from utils import success_response, failure_response, require_user, friendship_error, parse_timestamp
+from utils import success_response, failure_response, require_user, friendship_error, parse_timestamp, get_json_body
 
 interactions_bp = Blueprint("interactions", __name__)
 
@@ -18,7 +17,9 @@ def log_interaction(user, friendship_id):
     error = friendship_error(user, friendship)
     if error is not None:
         return error
-    body = json.loads(request.data)
+    body = get_json_body()
+    if body is None:
+        return failure_response("Request body must be a JSON object", 400)
     interaction_type = body.get("type")
     note = body.get("note")
     if interaction_type not in INTERACTION_TYPES:

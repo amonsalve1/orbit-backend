@@ -1,9 +1,7 @@
-import json
-
-from flask import Blueprint, request
+from flask import Blueprint
 
 from db import db, User, HomeDate
-from utils import success_response, failure_response, require_user, parse_date, overlap, accepted_friendships
+from utils import success_response, failure_response, require_user, parse_date, overlap, accepted_friendships, get_json_body
 
 home_dates_bp = Blueprint("home_dates", __name__)
 
@@ -18,7 +16,9 @@ def get_home_dates(user):
 @home_dates_bp.route("/api/home-dates/", methods=["POST"])
 @require_user
 def create_home_date(user):
-    body = json.loads(request.data)
+    body = get_json_body()
+    if body is None:
+        return failure_response("Request body must be a JSON object", 400)
     if body.get("start_date") is None:
         return failure_response("Missing start_date", 400)
     if body.get("end_date") is None:
@@ -46,7 +46,9 @@ def update_home_date(user, home_date_id):
         return failure_response("Home date not found")
     if home_date.user_id != user.id:
         return failure_response("Not your home date", 403)
-    body = json.loads(request.data)
+    body = get_json_body()
+    if body is None:
+        return failure_response("Request body must be a JSON object", 400)
     # Start from the current dates and replace whichever ones were sent.
     start_date = home_date.start_date
     end_date = home_date.end_date
