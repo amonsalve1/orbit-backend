@@ -1,6 +1,6 @@
 import requests
 
-from db import db, Catalog
+from db import db, Catalog, SearchCache
 
 
 def upsert_catalog(kind, source, source_id, title, subtitle, image_url):
@@ -59,7 +59,19 @@ def search_books(query):
 PROVIDERS = {"music": search_music, "book": search_books}
 
 
+def normalise(query):
+    return " ".join(query.lower().split())
+
+
 def search(kind, query):
+    query = normalise(query)
+    cache = db.session.query(SearchCache).filter_by(kind=kind, query=query).first()
+    if cache is not None:
+        rows = Catalog.query.filter(Catalog.id.in_(cache.result_ids)).all()
+        rows_by_id = {row.id: row for row in rows}
+        return [rows_by_id[row_id] for row_id in cache.result_ids if row_id in rows_by_id]
     rows = PROVIDERS[kind](query)
+    db.session.flush()
+    db.session.add(SearchCache(kind=kind, query=query, result_ids=[row.id for row in rows]))
     db.session.commit()
     return rows
