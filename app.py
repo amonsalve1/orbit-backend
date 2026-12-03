@@ -5,10 +5,13 @@ from flask import Flask
 from db import db
 from routes.auth import auth_bp
 from routes.friends import friends_bp
+from routes.home_dates import home_dates_bp
 from routes.pages import pages_bp
+from routes.plans import plans_bp
 from routes.questions import questions_bp
 from routes.search import search_bp
 from routes.sends import sends_bp
+from routes.shelf import shelf_bp
 from sockets import socketio
 
 app = Flask(__name__)
@@ -26,6 +29,9 @@ app.register_blueprint(pages_bp)
 app.register_blueprint(questions_bp)
 app.register_blueprint(search_bp)
 app.register_blueprint(sends_bp)
+app.register_blueprint(shelf_bp)
+app.register_blueprint(plans_bp)
+app.register_blueprint(home_dates_bp)
 with app.app_context():
     db.create_all()
 

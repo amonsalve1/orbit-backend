@@ -70,6 +70,16 @@ def are_friends(user_a_id, user_b_id):
     return friendship is not None and friendship.accepted is True
 
 
+def parse_date(value):
+    """Turns an ISO 8601 string like "2026-12-20" into a date, or None if it is not valid."""
+    if not isinstance(value, str):
+        return None
+    try:
+        return datetime.date.fromisoformat(value)
+    except ValueError:
+        return None
+
+
 def overlap(user_a, user_b):
     today = datetime.date.today()
     best = None
