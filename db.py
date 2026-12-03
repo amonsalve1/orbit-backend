@@ -96,8 +96,10 @@ class Friendship(db.Model):
     receiver_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
     accepted = db.Column(db.Boolean)
     timestamp = db.Column(db.Integer, nullable=False)
+    check_in_days = db.Column(db.Integer)
     sender = db.relationship("User", foreign_keys=[sender_id])
     receiver = db.relationship("User", foreign_keys=[receiver_id])
+    interactions = db.relationship("Interaction", cascade="delete")
 
     def __init__(self, **kwargs):
         self.sender_id = kwargs.get("sender_id")
@@ -111,6 +113,36 @@ class Friendship(db.Model):
             "receiver": self.receiver.simple_serialize(),
             "accepted": self.accepted,
             "timestamp": self.timestamp,
+            "check_in_days": self.check_in_days,
+        }
+
+
+class Interaction(db.Model):
+    __tablename__ = "interactions"
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    friendship_id = db.Column(db.Integer, db.ForeignKey("friendships.id"), nullable=False)
+    logger_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    type = db.Column(db.String, nullable=False)
+    note = db.Column(db.String)
+    occurred_at = db.Column(db.Integer, nullable=False)
+    logger = db.relationship("User")
+
+    def __init__(self, **kwargs):
+        self.friendship_id = kwargs.get("friendship_id")
+        self.logger_id = kwargs.get("logger_id")
+        self.type = kwargs.get("type")
+        self.note = kwargs.get("note")
+        self.occurred_at = kwargs.get("occurred_at")
+
+    def serialize(self):
+        occurred = datetime.datetime.fromtimestamp(self.occurred_at, datetime.timezone.utc)
+        return {
+            "id": self.id,
+            "friendship_id": self.friendship_id,
+            "logger": self.logger.simple_serialize(),
+            "type": self.type,
+            "note": self.note,
+            "occurred_at": occurred.isoformat(),
         }
 
 
