@@ -6,6 +6,7 @@ from db import db
 from routes.answers import answers_bp
 from routes.auth import auth_bp
 from routes.dashboard import dashboard_bp
+from routes.episodes import episodes_bp
 from routes.feed import feed_bp
 from routes.friends import friends_bp
 from routes.groups import groups_bp
@@ -40,6 +41,7 @@ app.register_blueprint(groups_bp)
 app.register_blueprint(answers_bp)
 app.register_blueprint(replies_bp)
 app.register_blueprint(feed_bp)
+app.register_blueprint(episodes_bp)
 app.register_blueprint(shelf_bp)
 app.register_blueprint(plans_bp)
 app.register_blueprint(home_dates_bp)
