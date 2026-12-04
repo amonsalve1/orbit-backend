@@ -101,6 +101,7 @@ def get_friend_page(user, user_id):
         "city": friend.city,
         "timezone": friend.timezone,
         "mood": friend.mood,
+        "avatar_url": friend.avatar_url,
         "signal_days": signal_days,
         "here_now": is_here(friend.id),
         "overlap": overlap(user, friend),

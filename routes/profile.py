@@ -4,6 +4,8 @@ import time
 from flask import Blueprint, request
 
 from db import db, User, Interaction
+from routes.answers import PHOTO_TYPES, extension
+from services.storage import save
 from utils import success_response, failure_response, require_user, find_friendship, log_event
 
 profile_bp = Blueprint("profile", __name__)
@@ -40,6 +42,20 @@ def update_mood(user):
         return failure_response("Missing mood", 400)
     user.mood = mood
     user.mood_updated_at = int(time.time())
+    db.session.commit()
+    return success_response(user.serialize())
+
+
+@profile_bp.route("/api/me/photo/", methods=["POST"])
+@require_user
+def update_photo(user):
+    photo = request.files.get("photo")
+    if photo is None:
+        return failure_response("Missing photo", 400)
+    photo_ext = extension(photo, PHOTO_TYPES)
+    if photo_ext is None:
+        return failure_response("Bad photo type", 400)
+    user.avatar_url = save(photo, photo_ext)
     db.session.commit()
     return success_response(user.serialize())
 

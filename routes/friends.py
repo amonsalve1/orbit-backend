@@ -49,6 +49,7 @@ def get_friends(user):
             "city": friend.city,
             "timezone": friend.timezone,
             "mood": friend.mood,
+            "avatar_url": friend.avatar_url,
             "signal_days": (now - last) // 86400 if last is not None else None,
             "here_now": is_here(friend.id),
             "has_new": friend.id in has_new,

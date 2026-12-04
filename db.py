@@ -27,6 +27,7 @@ class User(db.Model):
     timezone = db.Column(db.String)
     mood = db.Column(db.String)
     mood_updated_at = db.Column(db.Integer)
+    avatar_url = db.Column(db.String)
     session_token = db.Column(db.String, unique=True)
     session_expiration = db.Column(db.DateTime)
     refresh_token = db.Column(db.String, unique=True)
@@ -79,6 +80,7 @@ class User(db.Model):
             "city": self.city,
             "timezone": self.timezone,
             "mood": self.mood,
+            "avatar_url": self.avatar_url,
         }
 
     def simple_serialize(self):
@@ -86,6 +88,7 @@ class User(db.Model):
             "id": self.id,
             "name": self.name,
             "username": self.username,
+            "avatar_url": self.avatar_url,
         }
 
 
