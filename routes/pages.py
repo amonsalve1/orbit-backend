@@ -1,11 +1,10 @@
-import time
-
 from flask import Blueprint
 
 from db import db, User, Event, Item, Send, Plan, Question
+from routes.orbit import connection, ring
 from routes.questions import current_question
 from sockets import is_here
-from utils import success_response, failure_response, require_user, pair_key, are_friends, overlap
+from utils import success_response, failure_response, require_user, pair_key, are_friends, find_friendship, overlap
 
 pages_bp = Blueprint("pages", __name__)
 
@@ -65,12 +64,7 @@ def get_friend_page(user, user_id):
     if not are_friends(user.id, friend.id):
         return failure_response("Not friends", 403)
 
-    last = (
-        db.session.query(db.func.max(Event.timestamp))
-        .filter(Event.pair_key == pair_key(user.id, friend.id))
-        .scalar()
-    )
-    signal_days = (int(time.time()) - last) // 86400 if last is not None else None
+    _, _, signal_days = connection(find_friendship(user.id, friend.id))
 
     my_items = Item.query.filter_by(user_id=user.id).all()
     their_items = Item.query.filter_by(user_id=friend.id).order_by(Item.timestamp.desc()).all()
@@ -103,6 +97,7 @@ def get_friend_page(user, user_id):
         "mood": friend.mood,
         "avatar_url": friend.avatar_url,
         "signal_days": signal_days,
+        "ring": ring(signal_days),
         "here_now": is_here(friend.id),
         "overlap": overlap(user, friend),
         "shelf": shelf,

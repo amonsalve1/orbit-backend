@@ -67,15 +67,16 @@ class FriendTests(OrbitTestCase):
         self.assertEqual(code, 200)
         self.assertEqual([f["id"] for f in data["friends"]], [self.dani.id])
         self.assertEqual([r["sender"]["id"] for r in data["requests"]], [self.zach.id])
-        self.assertIsNone(data["friends"][0]["signal_days"])
+        self.assertEqual((data["friends"][0]["signal_days"], data["friends"][0]["ring"]), (0, "inner"))
 
-    def test_signal_days_from_latest_event(self):
+    def test_signal_days_ignore_pulses(self):
+        friendship = Friendship.query.filter_by(sender_id=self.sam.id, receiver_id=self.dani.id).first()
+        friendship.timestamp -= 20 * 86400
         event = Event(actor_id=self.sam.id, target_id=self.dani.id, pair_key="%d:%d" % (self.sam.id, self.dani.id), kind="pulse")
-        event.timestamp -= 3 * 86400
         db.session.add(event)
         db.session.commit()
         _, data = self.request("GET", "/api/friends/", self.sam)
-        self.assertEqual(data["friends"][0]["signal_days"], 3)
+        self.assertEqual((data["friends"][0]["signal_days"], data["friends"][0]["ring"]), (20, "outer"))
 
     def test_send_and_accept_request(self):
         code, friendship = self.request("POST", "/api/friends/", self.eve, {"username": "sam"})

@@ -1,11 +1,11 @@
 import json
-import time
 
 from flask import Blueprint, request
 
-from db import db, User, Friendship, Event, Item, Reply, Send
+from db import db, User, Friendship, Item, Reply, Send
+from routes.orbit import connection, ring
 from sockets import is_here
-from utils import success_response, failure_response, require_user, pair_key, find_friendship
+from utils import success_response, failure_response, require_user, find_friendship
 
 friends_bp = Blueprint("friends", __name__)
 
@@ -20,13 +20,7 @@ def get_friends(user):
     friend_ids = [f.receiver_id if f.sender_id == user.id else f.sender_id for f in friendships]
     friends = User.query.filter(User.id.in_(friend_ids)).all()
 
-    keys = [pair_key(user.id, friend_id) for friend_id in friend_ids]
-    latest = dict(
-        db.session.query(Event.pair_key, db.func.max(Event.timestamp))
-        .filter(Event.pair_key.in_(keys))
-        .group_by(Event.pair_key)
-        .all()
-    )
+    friendship_by_friend = {f.receiver_id if f.sender_id == user.id else f.sender_id: f for f in friendships}
 
     since = user.last_feed_at or 0
     new_items = db.session.query(Item.user_id).filter(Item.user_id.in_(friend_ids), Item.timestamp > since)
@@ -38,10 +32,9 @@ def get_friends(user):
     )
     has_new = {row[0] for row in new_items.union(new_sends, new_replies).all()}
 
-    now = int(time.time())
     friends_data = []
     for friend in friends:
-        last = latest.get(pair_key(user.id, friend.id))
+        _, _, signal_days = connection(friendship_by_friend[friend.id])
         friends_data.append({
             "id": friend.id,
             "name": friend.name,
@@ -50,7 +43,8 @@ def get_friends(user):
             "timezone": friend.timezone,
             "mood": friend.mood,
             "avatar_url": friend.avatar_url,
-            "signal_days": (now - last) // 86400 if last is not None else None,
+            "signal_days": signal_days,
+            "ring": ring(signal_days),
             "here_now": is_here(friend.id),
             "has_new": friend.id in has_new,
         })

@@ -406,3 +406,22 @@ class MalformedBodyTests(OrbitBase):
         for value in [1, 365]:
             code, _ = self.request("PATCH", "/api/friendships/%d/" % self.sam_dani.id, self.sam, {"check_in_days": value})
             self.assertEqual(code, 200, value)
+
+
+class RingTests(OrbitBase):
+    def test_orbit_and_friend_page_agree(self):
+        self.sam_dani.timestamp = int(time.time()) - 30 * DAY
+        db.session.commit()
+        cases = [(None, 30, "outer"), (12, 12, "outer"), (6, 6, "middle"), (4, 4, "middle"), (3, 3, "inner"), (0, 0, "inner")]
+        for days_ago, days, ring in cases:
+            if days_ago is not None:
+                self.assertEqual(self.interact(self.sam, self.sam_dani, days_ago=days_ago)[0], 201)
+            [entry] = self.orbit()
+            code, page = self.request("GET", "/api/users/%d/" % self.dani.id, self.sam)
+            self.assertEqual(code, 200)
+            self.assertEqual((entry["days_since"], entry["ring"]), (days, ring))
+            self.assertEqual((page["signal_days"], page["ring"]), (days, ring))
+            _, page = self.request("GET", "/api/users/%d/" % self.sam.id, self.dani)
+            self.assertEqual((page["signal_days"], page["ring"]), (days, ring))
+            _, friends = self.request("GET", "/api/friends/", self.sam)
+            self.assertEqual((friends["friends"][0]["signal_days"], friends["friends"][0]["ring"]), (days, ring))

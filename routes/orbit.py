@@ -41,17 +41,29 @@ def last_connected(friendship):
     return latest
 
 
-def orbit_entry(user, friendship):
-    friend = friendship.receiver if friendship.sender_id == user.id else friendship.sender
-    check_in_days = friendship.check_in_days or DEFAULT_CHECK_IN_DAYS
-
+def connection(friendship):
     latest = last_connected(friendship)
     has_interacted = latest is not None
     if not has_interacted:
         # No interactions yet, so count from when the friendship started.
         latest = friendship.timestamp
-
     days_since = max(0, (int(time.time()) - latest) // 86400)
+    return latest, has_interacted, days_since
+
+
+def ring(days_since):
+    if days_since <= 3:
+        return "inner"
+    if days_since <= 9:
+        return "middle"
+    return "outer"
+
+
+def orbit_entry(user, friendship):
+    friend = friendship.receiver if friendship.sender_id == user.id else friendship.sender
+    check_in_days = friendship.check_in_days or DEFAULT_CHECK_IN_DAYS
+
+    latest, has_interacted, days_since = connection(friendship)
     overdue_by = max(0, days_since - check_in_days)
     drift_score = days_since / check_in_days
 
@@ -71,6 +83,7 @@ def orbit_entry(user, friendship):
         "last_connected": datetime.datetime.fromtimestamp(latest, datetime.timezone.utc).isoformat(),
         "has_interacted": has_interacted,
         "days_since": days_since,
+        "ring": ring(days_since),
         "check_in_days": check_in_days,
         "overdue_by": overdue_by,
         "drift_score": round(drift_score, 2),
