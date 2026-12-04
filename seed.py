@@ -1,9 +1,15 @@
 import datetime
+import math
+import os
 import random
+import struct
 import time
+import wave
 
 from app import app
-from db import db, User, Friendship, Interaction, Plan, HomeDate
+from db import db, User, Friendship, Interaction, Plan, HomeDate, Catalog, Item, Reply, Send, Group, Prompt, Answer
+from routes.groups import this_week
+from services.storage import UPLOAD_DIR
 from utils import log_event
 
 DAY = 86400
@@ -48,6 +54,111 @@ HOME_DATES = [
     ("maya", 40, 50),    # no overlap
     ("zach", 15, 20),    # overlaps, but zach's request is still pending
 ]
+
+CATALOG = [
+    ("music", "blonde", "frank ocean"),
+    ("music", "SOS", "sza"),
+    ("book", "tomorrow, and tomorrow, and tomorrow", "gabrielle zevin"),
+    ("book", "normal people", "sally rooney"),
+    ("game", "hades", "supergiant games"),
+    ("game", "stardew valley", "concernedape"),
+    ("show", "the bear", "fx"),
+    ("show", "severance", "apple tv+"),
+]
+
+SHELF = [
+    ("sam", 0, "lately", 3),
+    ("sam", 4, "all-time", 60),
+    ("dani", 1, "lately", 1),
+    ("maya", 2, "lately", 2),
+    ("theo", 5, "lately", 4),
+    ("sofia", 6, "lately", 1),
+    ("jordan", 7, "all-time", 10),
+    ("priya", 3, "lately", 6),
+]
+
+REPLIES = [
+    ("dani", "sam", 0, "this album got me through finals", 1),
+    ("maya", "sam", 0, "pink + white forever", 0),
+    ("sam", "dani", 1, "kill bill on repeat", 0),
+]
+
+SENDS = [
+    ("theo", "sam", 4, "you'd love this", 1),
+    ("sofia", "sam", 6, "watch episode 7", 2),
+    ("sam", "dani", 2, "read this over break", 5),
+]
+
+GROUP = ("the group chat", ["sam", "dani", "maya", "theo", "sofia"])
+
+PROMPTS = [
+    ("what are you listening to this week", 0, ["dani", "maya"]),
+    ("describe your room right now", 1, ["sam", "dani", "theo", "sofia"]),
+    ("what did you eat today", 2, ["maya", "theo", "sam"]),
+    ("best thing that happened this month", 3, ["dani", "sofia", "maya"]),
+]
+
+PITCHES = {"sam": 262, "dani": 330, "maya": 392, "theo": 440, "sofia": 523}
+
+
+def write_clip(name, pitch):
+    os.makedirs(UPLOAD_DIR, exist_ok=True)
+    rate = 8000
+    frames = b"".join(struct.pack("<h", int(6000 * math.sin(2 * math.pi * pitch * i / rate))) for i in range(rate * 3))
+    with wave.open(os.path.join(UPLOAD_DIR, name), "wb") as clip:
+        clip.setnchannels(1)
+        clip.setsampwidth(2)
+        clip.setframerate(rate)
+        clip.writeframes(frames)
+    return "/uploads/" + name
+
+
+def seed_content(users, now):
+    catalog = []
+    for index, (kind, title, subtitle) in enumerate(CATALOG):
+        row = Catalog(kind=kind, source="seed", source_id=str(index), title=title, subtitle=subtitle)
+        db.session.add(row)
+        catalog.append(row)
+    db.session.flush()
+
+    items = {}
+    for username, index, shelf, days_ago in SHELF:
+        item = Item(user_id=users[username].id, shelf=shelf, catalog_id=catalog[index].id)
+        item.timestamp = now - days_ago * DAY
+        db.session.add(item)
+        items[(username, index)] = item
+    db.session.flush()
+
+    for sender, owner, index, text, days_ago in REPLIES:
+        reply = Reply(item_id=items[(owner, index)].id, sender_id=users[sender].id, text=text)
+        reply.timestamp = now - days_ago * DAY - 3600
+        db.session.add(reply)
+        db.session.flush()
+        log_event(users[sender].id, users[owner].id, "reply", reply.id).timestamp = reply.timestamp
+
+    for sender, receiver, index, note, days_ago in SENDS:
+        send = Send(sender_id=users[sender].id, receiver_id=users[receiver].id, catalog_id=catalog[index].id, note=note)
+        send.timestamp = now - days_ago * DAY
+        db.session.add(send)
+
+    name, members = GROUP
+    group = Group(name=name, timezone="America/New_York")
+    group.members.extend(users[username] for username in members)
+    db.session.add(group)
+    db.session.flush()
+
+    for text, weeks_ago, answerers in PROMPTS:
+        prompt = Prompt(group_id=group.id, text=text, week_start=this_week() - datetime.timedelta(weeks=weeks_ago))
+        db.session.add(prompt)
+        db.session.flush()
+        for order, username in enumerate(answerers):
+            answer = Answer(
+                prompt_id=prompt.id,
+                user_id=users[username].id,
+                audio_url=write_clip("seed-%d-%s.wav" % (prompt.id, username), PITCHES[username]),
+            )
+            answer.timestamp = now - weeks_ago * 7 * DAY - (len(answerers) - order) * 3600
+            db.session.add(answer)
 
 
 def seed():
@@ -118,6 +229,8 @@ def seed():
             start_date=today + datetime.timedelta(days=start),
             end_date=today + datetime.timedelta(days=end),
         ))
+
+    seed_content(users, now)
     db.session.commit()
 
 
