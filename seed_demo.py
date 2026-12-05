@@ -1,3 +1,4 @@
+import datetime
 import glob
 import os
 import random
@@ -6,7 +7,9 @@ import sys
 import time
 
 from app import app
-from db import db, User, Friendship, Interaction, Catalog, Item
+from db import db, User, Friendship, Interaction, Plan, HomeDate, Catalog, Item, Reply, Send, Group, Prompt, Answer
+from routes.groups import this_week
+from seed import write_clip
 from services.search import PROVIDERS, is_configured
 from services.storage import UPLOAD_DIR
 from utils import log_event
@@ -153,6 +156,51 @@ INTERACTIONS = [
     ("ethan", "selena", "text", 21, None),
 ]
 
+# (sender, receiver, title on the sender's shelf, note, days ago)
+SENDS = [
+    ("connie", "selena", "Idol", "this is the oshi no ko one. no skips", 1),
+    ("wyatt", "selena", "Something in the Orange", "for the drive home", 3),
+    ("chris", "selena", "Not Like Us", "trust", 6),
+    ("amy", "selena", "Minecraft", "join the server. we need a builder", 2),
+    ("selena", "alyssa", "The Secret History", "you will not put it down", 5),
+]
+
+# (who replied, whose shelf, title, text, days ago)
+REPLIES = [
+    ("connie", "selena", "Stardew Valley", "marry sebastian", 1),
+    ("mabel", "selena", "Gilmore Girls", "team jess and i will not be taking questions", 2),
+    ("selena", "alyssa", "Ronja, the Robber's Daughter", "watched it again last night", 0),
+    ("selena", "wyatt", "Fast Car", "ok this one got me", 4),
+]
+
+# (creator, friend, title, days from today or None)
+PLANS = [
+    ("selena", "mabel", "mabel's birthday dinner", 6),
+    ("connie", "selena", "genshin co-op night", 2),
+    ("selena", "wyatt", "watch the packers game", None),
+]
+
+# (user, first day home, last day home), in days from today
+HOME_DATES = [
+    ("selena", 14, 30),
+    ("connie", 16, 28),
+    ("mabel", 18, 26),
+    ("wyatt", 20, 33),
+    ("alyssa", 12, 18),
+    ("chris", 25, 40),
+    ("amy", 29, 35),
+]
+
+GROUP = "appdev fa26"
+
+# (prompt, weeks ago, who has answered)
+PROMPTS = [
+    ("show us your desk during finals", 0, ["connie", "wyatt", "amy"]),
+    ("what are you listening to this week", 1, ["selena", "chris", "alyssa", "mabel", "wyatt"]),
+    ("describe your room right now", 2, ["selena", "connie", "ethan", "amy"]),
+    ("best thing that happened this month", 3, ["mabel", "selena", "alyssa", "chris"]),
+]
+
 art_off = set()
 catalog_rows = {}
 
@@ -197,6 +245,7 @@ def copy_photo(name):
 def seed():
     random.seed(7)
     now = int(time.time())
+    today = datetime.date.today()
     old_moods = os.environ.get("ORBIT_OLD_MOODS") == "1"
     db.drop_all()
     db.create_all()
@@ -263,6 +312,51 @@ def seed():
             db.session.add(item)
             items[(username, title)] = item
     db.session.flush()
+
+    for sender, owner, title, text, days_ago in REPLIES:
+        reply = Reply(item_id=items[(owner, title)].id, sender_id=users[sender].id, text=text)
+        reply.timestamp = now - days_ago * DAY - 3600
+        db.session.add(reply)
+        db.session.flush()
+        log_event(users[sender].id, users[owner].id, "reply", reply.id).timestamp = reply.timestamp
+
+    for sender, receiver, title, note, days_ago in SENDS:
+        send = Send(sender_id=users[sender].id, receiver_id=users[receiver].id, catalog_id=items[(sender, title)].catalog_id, note=note)
+        send.timestamp = now - days_ago * DAY
+        db.session.add(send)
+
+    for creator, friend, title, days_away in PLANS:
+        date = today + datetime.timedelta(days=days_away) if days_away is not None else None
+        plan = Plan(creator_id=users[creator].id, friend_id=users[friend].id, title=title, date=date)
+        db.session.add(plan)
+        db.session.flush()
+        log_event(users[creator].id, users[friend].id, "plan", plan.id)
+
+    for username, start, end in HOME_DATES:
+        db.session.add(HomeDate(
+            user_id=users[username].id,
+            start_date=today + datetime.timedelta(days=start),
+            end_date=today + datetime.timedelta(days=end),
+        ))
+
+    group = Group(name=GROUP, timezone="America/New_York")
+    group.members.extend(users[username] for username in names)
+    db.session.add(group)
+    db.session.flush()
+    for text, weeks_ago, answerers in PROMPTS:
+        prompt = Prompt(group_id=group.id, text=text, week_start=this_week() - datetime.timedelta(weeks=weeks_ago))
+        db.session.add(prompt)
+        db.session.flush()
+        for order, username in enumerate(answerers):
+            answer = Answer(
+                prompt_id=prompt.id,
+                user_id=users[username].id,
+                # this week's answers pick up seed_photos/desk-<username>.jpg when it exists
+                photo_url=copy_photo("desk-" + username) if weeks_ago == 0 else None,
+                audio_url=write_clip("seed-%d-%s.wav" % (prompt.id, username), 262 + 40 * names.index(username)),
+            )
+            answer.timestamp = now - weeks_ago * 7 * DAY - (len(answerers) - order) * 3600
+            db.session.add(answer)
 
     db.session.commit()
     missing = [username for username in names if users[username].avatar_url is None]
