@@ -1,3 +1,5 @@
+"""Calls, texts and hangouts you log with a friend."""
+
 import time
 
 from flask import Blueprint
@@ -13,6 +15,8 @@ INTERACTION_TYPES = ["call", "text", "facetime", "visit", "other"]
 @interactions_bp.route("/api/friendships/<int:friendship_id>/interactions/", methods=["POST"])
 @require_user
 def log_interaction(user, friendship_id):
+    """Logs a call, text, facetime, visit or other with a friend. occurred_at defaults to now
+    and can't be in the future."""
     friendship = Friendship.query.filter_by(id=friendship_id).first()
     error = friendship_error(user, friendship)
     if error is not None:
@@ -51,6 +55,7 @@ def log_interaction(user, friendship_id):
 @interactions_bp.route("/api/friendships/<int:friendship_id>/interactions/", methods=["GET"])
 @require_user
 def get_interactions(user, friendship_id):
+    """Returns everything logged for this friendship, newest first."""
     friendship = Friendship.query.filter_by(id=friendship_id).first()
     error = friendship_error(user, friendship)
     if error is not None:
@@ -66,6 +71,7 @@ def get_interactions(user, friendship_id):
 @interactions_bp.route("/api/interactions/<int:interaction_id>/", methods=["DELETE"])
 @require_user
 def delete_interaction(user, interaction_id):
+    """Deletes an interaction. Only the person who logged it can."""
     interaction = Interaction.query.filter_by(id=interaction_id).first()
     if interaction is None:
         return failure_response("Interaction not found")

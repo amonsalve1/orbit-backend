@@ -1,3 +1,5 @@
+"""Plans with one friend, with or without a date."""
+
 from flask import Blueprint
 
 from db import db, User, Plan
@@ -7,6 +9,7 @@ plans_bp = Blueprint("plans", __name__)
 
 
 def other_person(plan, user):
+    """Returns the id of the other person on the plan."""
     return plan.friend_id if plan.creator_id == user.id else plan.creator_id
 
 
@@ -22,12 +25,14 @@ def plans_for(user):
 @plans_bp.route("/api/plans/", methods=["GET"])
 @require_user
 def get_plans(user):
+    """Returns plans you made or were added to."""
     return success_response({"plans": [plan.serialize() for plan in plans_for(user)]})
 
 
 @plans_bp.route("/api/plans/", methods=["POST"])
 @require_user
 def create_plan(user):
+    """Makes a plan with a friend. The date is optional (YYYY-MM-DD)."""
     body = get_json_body()
     if body is None:
         return failure_response("Request body must be a JSON object", 400)
@@ -58,6 +63,7 @@ def create_plan(user):
 @plans_bp.route("/api/plans/<int:plan_id>/", methods=["PATCH"])
 @require_user
 def update_plan(user, plan_id):
+    """Changes a plan's title or date. Either person on the plan can. Send date as null to clear it."""
     plan = Plan.query.filter_by(id=plan_id).first()
     if plan is None:
         return failure_response("Plan not found")
@@ -87,6 +93,7 @@ def update_plan(user, plan_id):
 @plans_bp.route("/api/plans/<int:plan_id>/", methods=["DELETE"])
 @require_user
 def delete_plan(user, plan_id):
+    """Deletes a plan and returns it. Either person on the plan can."""
     plan = Plan.query.filter_by(id=plan_id).first()
     if plan is None:
         return failure_response("Plan not found")

@@ -1,3 +1,5 @@
+"""Creates the Flask app, connects the database and sockets, and registers every blueprint."""
+
 import os
 
 from flask import Flask

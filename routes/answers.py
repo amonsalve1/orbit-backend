@@ -1,3 +1,5 @@
+"""Photo and voice answers to a group prompt, and serving uploaded files."""
+
 import os
 
 from flask import Blueprint, request, send_from_directory
@@ -14,6 +16,7 @@ AUDIO_TYPES = [".m4a", ".mp3", ".wav", ".aac"]
 
 
 def extension(file, allowed):
+    """Returns the file's extension if it's allowed, otherwise None."""
     ext = os.path.splitext(file.filename or "")[1].lower()
     return ext if ext in allowed else None
 
@@ -21,6 +24,8 @@ def extension(file, allowed):
 @answers_bp.route("/api/prompts/<int:prompt_id>/answers/", methods=["POST"])
 @require_user
 def answer_prompt(user, prompt_id):
+    """Answers this week's prompt with a photo, a voice memo or both, as multipart form data.
+    Past weeks are closed, and you can answer once."""
     prompt = Prompt.query.filter_by(id=prompt_id).first()
     if prompt is None:
         return failure_response("Prompt not found")
@@ -54,4 +59,5 @@ def answer_prompt(user, prompt_id):
 
 @answers_bp.route("/uploads/<name>")
 def get_upload(name):
+    """Serves an uploaded file."""
     return send_from_directory(UPLOAD_DIR, name)

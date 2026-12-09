@@ -1,3 +1,5 @@
+"""One search route for music, books, games and shows."""
+
 import requests
 from flask import Blueprint, request
 
@@ -10,6 +12,8 @@ search_bp = Blueprint("search", __name__)
 @search_bp.route("/api/search/", methods=["GET"])
 @require_user
 def search_catalog(user):
+    """Searches one catalog with ?kind=music|book|game|show&q=...
+    503 if that kind has no API key on the server, 502 if the provider fails."""
     kind = request.args.get("kind")
     query = request.args.get("q")
     if kind is None:

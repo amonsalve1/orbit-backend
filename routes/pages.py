@@ -1,3 +1,5 @@
+"""A friend's page, with everything on it in one call."""
+
 from flask import Blueprint
 
 from db import db, User, Event, Item, Send, Plan, Question
@@ -10,6 +12,8 @@ pages_bp = Blueprint("pages", __name__)
 
 
 def build_moons(user, friend, my_items, their_items):
+    """Returns what you two share, newest first: things on both your shelves, capsule verdicts,
+    answered questions and plans."""
     moons = []
     mine = {}
     for item in my_items:
@@ -58,6 +62,9 @@ def build_moons(user, friend, my_items, their_items):
 @pages_bp.route("/api/users/<int:user_id>/", methods=["GET"])
 @require_user
 def get_friend_page(user, user_id):
+    """Returns everything on a friend's page in one call: their ring, shelf, your capsules both ways,
+    your current pair question, moons and when you're both home. Creates the next question
+    if the last one was answered."""
     friend = User.query.filter_by(id=user_id).first()
     if friend is None:
         return failure_response("User not found")

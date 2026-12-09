@@ -1,3 +1,5 @@
+"""Works out which ring each friend is on and how far they've drifted."""
+
 import datetime
 import time
 
@@ -42,6 +44,8 @@ def last_connected(friendship):
 
 
 def connection(friendship):
+    """Returns (last connected time, whether you've ever connected, days since).
+    Every screen that shows a ring goes through this."""
     latest = last_connected(friendship)
     has_interacted = latest is not None
     if not has_interacted:
@@ -52,6 +56,7 @@ def connection(friendship):
 
 
 def ring(days_since):
+    """Inner for 3 days or fewer, middle for 9 or fewer, outer after that."""
     if days_since <= 3:
         return "inner"
     if days_since <= 9:
@@ -60,6 +65,7 @@ def ring(days_since):
 
 
 def orbit_entry(user, friendship):
+    """One friend on the orbit, with their ring and how they're doing against the check-in goal."""
     friend = friendship.receiver if friendship.sender_id == user.id else friendship.sender
     check_in_days = friendship.check_in_days or DEFAULT_CHECK_IN_DAYS
 
@@ -101,12 +107,14 @@ def build_orbit(user):
 @orbit_bp.route("/api/orbit/", methods=["GET"])
 @require_user
 def get_orbit(user):
+    """Returns everyone on your orbit, most drifted first."""
     return success_response({"friends": build_orbit(user)})
 
 
 @orbit_bp.route("/api/friendships/<int:friendship_id>/", methods=["PATCH"])
 @require_user
 def update_check_in_goal(user, friendship_id):
+    """Sets how often you want to connect with this friend, from 1 to 365 days."""
     friendship = Friendship.query.filter_by(id=friendship_id).first()
     error = friendship_error(user, friendship)
     if error is not None:

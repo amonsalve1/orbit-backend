@@ -1,3 +1,5 @@
+"""Replying to something on a friend's shelf."""
+
 import json
 
 from flask import Blueprint, request
@@ -11,6 +13,7 @@ replies_bp = Blueprint("replies", __name__)
 @replies_bp.route("/api/shelf/<int:item_id>/replies/", methods=["POST"])
 @require_user
 def reply_to_item(user, item_id):
+    """Replies to something on a friend's shelf. You can't reply to your own."""
     item = Item.query.filter_by(id=item_id).first()
     if item is None:
         return failure_response("Shelf item not found")

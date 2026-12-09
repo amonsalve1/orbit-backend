@@ -1,3 +1,5 @@
+"""Your own profile, your mood, your photo and one-tap check-ins."""
+
 import json
 import time
 
@@ -16,12 +18,14 @@ CHECKIN_METHODS = ["call", "facetime", "in person", "other", "text", "visit"]
 @profile_bp.route("/api/me/", methods=["GET"])
 @require_user
 def get_me(user):
+    """Returns your profile."""
     return success_response(user.serialize())
 
 
 @profile_bp.route("/api/me/", methods=["POST"])
 @require_user
 def update_me(user):
+    """Updates your name, city or timezone. Only the fields you send change."""
     body = json.loads(request.data)
     fields = ["name", "city", "timezone"]
     if all(body.get(field) is None for field in fields):
@@ -36,6 +40,7 @@ def update_me(user):
 @profile_bp.route("/api/me/mood/", methods=["POST"])
 @require_user
 def update_mood(user):
+    """Sets your mood, which friends see on the orbit and your page."""
     body = json.loads(request.data)
     mood = body.get("mood")
     if mood is None:
@@ -49,6 +54,7 @@ def update_mood(user):
 @profile_bp.route("/api/me/photo/", methods=["POST"])
 @require_user
 def update_photo(user):
+    """Uploads a profile photo as multipart form data under "photo"."""
     photo = request.files.get("photo")
     if photo is None:
         return failure_response("Missing photo", 400)
@@ -63,6 +69,8 @@ def update_photo(user):
 @profile_bp.route("/api/checkins/", methods=["POST"])
 @require_user
 def check_in(user):
+    """One-tap check-in with a friend. Logs an interaction, so it counts as connecting
+    and puts them back on the inner ring."""
     body = json.loads(request.data)
     friend_id = body.get("friend_id")
     if friend_id is None:

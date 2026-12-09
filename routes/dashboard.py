@@ -1,3 +1,5 @@
+"""The home screen in one call."""
+
 import datetime
 
 from flask import Blueprint
@@ -14,6 +16,7 @@ dashboard_bp = Blueprint("dashboard", __name__)
 @dashboard_bp.route("/api/dashboard/", methods=["GET"])
 @require_user
 def get_dashboard(user):
+    """Returns the home screen: the orbit, who's drifting, overlaps, upcoming plans and requests."""
     orbit = build_orbit(user)
     # orbit is already sorted by drift score, so drifting stays sorted too.
     drifting = [entry for entry in orbit if entry["status"] == "drifting"]

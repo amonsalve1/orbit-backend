@@ -1,3 +1,5 @@
+"""Your shelf of songs, books, games and shows."""
+
 from flask import Blueprint
 
 from db import db, Catalog, Item
@@ -9,6 +11,7 @@ shelf_bp = Blueprint("shelf", __name__)
 @shelf_bp.route("/api/shelf/", methods=["GET"])
 @require_user
 def get_shelf(user):
+    """Returns your shelf, newest first."""
     items = Item.query.filter_by(user_id=user.id).order_by(Item.timestamp.desc()).all()
     return success_response({"items": [item.serialize() for item in items]})
 
@@ -16,6 +19,7 @@ def get_shelf(user):
 @shelf_bp.route("/api/shelf/", methods=["POST"])
 @require_user
 def add_to_shelf(user):
+    """Puts a catalog row on your shelf. 409 if it's already there."""
     body = get_json_body()
     if body is None:
         return failure_response("Request body must be a JSON object", 400)
@@ -39,6 +43,7 @@ def add_to_shelf(user):
 @shelf_bp.route("/api/shelf/<int:item_id>/", methods=["PATCH"])
 @require_user
 def update_shelf_item(user, item_id):
+    """Moves an item to a different shelf."""
     item = Item.query.filter_by(id=item_id).first()
     if item is None:
         return failure_response("Shelf item not found")
@@ -58,6 +63,7 @@ def update_shelf_item(user, item_id):
 @shelf_bp.route("/api/shelf/<int:item_id>/", methods=["DELETE"])
 @require_user
 def remove_from_shelf(user, item_id):
+    """Removes an item from your shelf and returns it."""
     item = Item.query.filter_by(id=item_id).first()
     if item is None:
         return failure_response("Shelf item not found")

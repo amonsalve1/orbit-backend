@@ -1,3 +1,5 @@
+"""Past weeks of a group, with everyone's voice clips in order."""
+
 from flask import Blueprint
 
 from db import Group, Prompt, Answer
@@ -10,6 +12,8 @@ episodes_bp = Blueprint("episodes", __name__)
 @episodes_bp.route("/api/groups/<int:group_id>/episodes/", methods=["GET"])
 @require_user
 def get_episodes(user, group_id):
+    """Returns past weeks that have voice answers, newest first, each with its clips in the order
+    they were recorded."""
     group = Group.query.filter_by(id=group_id).first()
     if group is None:
         return failure_response("Group not found")

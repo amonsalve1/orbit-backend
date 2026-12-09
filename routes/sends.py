@@ -1,3 +1,5 @@
+"""Capsules: something you send a friend with a note they can't read until they react."""
+
 import json
 
 from flask import Blueprint, request
@@ -11,6 +13,7 @@ sends_bp = Blueprint("sends", __name__)
 @sends_bp.route("/api/sends/", methods=["POST"])
 @require_user
 def create_send(user):
+    """Sends a friend a catalog row with a note. The note stays hidden from them until they react."""
     body = json.loads(request.data)
     receiver_id = body.get("receiver_id")
     catalog_id = body.get("catalog_id")
@@ -38,6 +41,7 @@ def create_send(user):
 @sends_bp.route("/api/sends/<int:send_id>/verdict/", methods=["POST"])
 @require_user
 def set_verdict(user, send_id):
+    """The receiver reacts to a capsule, once. This unlocks the note and counts as connecting."""
     send = Send.query.filter_by(id=send_id).first()
     if send is None:
         return failure_response("Send not found")

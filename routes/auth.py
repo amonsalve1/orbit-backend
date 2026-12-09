@@ -1,3 +1,5 @@
+"""Signing up, logging in and refreshing a session."""
+
 import json
 
 from flask import Blueprint, request
@@ -10,6 +12,7 @@ auth_bp = Blueprint("auth", __name__)
 
 @auth_bp.route("/api/register/", methods=["POST"])
 def register():
+    """Creates an account and logs you in. 403 if the username is taken."""
     body = json.loads(request.data)
     name = body.get("name")
     username = body.get("username")
@@ -37,6 +40,7 @@ def register():
 
 @auth_bp.route("/api/login/", methods=["POST"])
 def login():
+    """Logs you in with a username and password and returns fresh tokens."""
     body = json.loads(request.data)
     username = body.get("username")
     password = body.get("password")
@@ -54,6 +58,8 @@ def login():
 
 @auth_bp.route("/api/session/", methods=["POST"])
 def update_session():
+    """Trades a refresh token (sent as the Bearer token) for new session and refresh tokens.
+    The apps call this when a request comes back 401."""
     refresh_token = extract_token(request)
     if refresh_token is None:
         return failure_response("Missing refresh token", 401)

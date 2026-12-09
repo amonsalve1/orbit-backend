@@ -1,3 +1,5 @@
+"""Pair questions. Each pair of friends has one open question at a time."""
+
 import json
 
 from flask import Blueprint, request
@@ -39,6 +41,7 @@ QUESTIONS = {
 
 
 def shared_kinds(user_a_id, user_b_id):
+    """Returns the kinds (music, book...) both users have on their shelves."""
     kinds = {}
     rows = (
         db.session.query(Item.user_id, Catalog.kind)
@@ -53,6 +56,7 @@ def shared_kinds(user_a_id, user_b_id):
 
 
 def next_question_text(user_a_id, user_b_id, asked):
+    """Picks a question neither of you has had yet, leaning on what you both like."""
     pool = []
     for kind in shared_kinds(user_a_id, user_b_id):
         pool.extend(QUESTIONS[kind])
@@ -64,6 +68,8 @@ def next_question_text(user_a_id, user_b_id, asked):
 
 
 def current_question(user_a_id, user_b_id):
+    """Returns the pair's open question, or makes the next one if the last was answered by both.
+    The caller commits."""
     key = pair_key(user_a_id, user_b_id)
     questions = Question.query.filter_by(pair_key=key).order_by(Question.id).all()
     if len(questions) > 0 and len(questions[-1].answers) < 2:
@@ -78,6 +84,7 @@ def current_question(user_a_id, user_b_id):
 @questions_bp.route("/api/questions/<int:question_id>/answer/", methods=["POST"])
 @require_user
 def answer_question(user, question_id):
+    """Answers your pair question, once. Their answer shows up for you after this."""
     question = Question.query.filter_by(id=question_id).first()
     if question is None:
         return failure_response("Question not found")

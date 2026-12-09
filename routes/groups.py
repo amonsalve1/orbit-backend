@@ -1,3 +1,5 @@
+"""Groups and their weekly prompts."""
+
 import datetime
 import json
 
@@ -10,6 +12,7 @@ groups_bp = Blueprint("groups", __name__)
 
 
 def this_week():
+    """Returns the Monday of the current week. Prompts are grouped by it."""
     today = datetime.date.today()
     return today - datetime.timedelta(days=today.weekday())
 
@@ -17,6 +20,7 @@ def this_week():
 @groups_bp.route("/api/groups/", methods=["POST"])
 @require_user
 def create_group(user):
+    """Makes a group with you as the first member."""
     body = json.loads(request.data)
     name = body.get("name")
     if name is None:
@@ -31,12 +35,14 @@ def create_group(user):
 @groups_bp.route("/api/groups/", methods=["GET"])
 @require_user
 def get_groups(user):
+    """Returns the groups you're in."""
     return success_response({"groups": [group.serialize() for group in user.groups]})
 
 
 @groups_bp.route("/api/groups/<int:group_id>/members/", methods=["POST"])
 @require_user
 def add_member(user, group_id):
+    """Adds one of your friends to a group you're in, by username."""
     group = Group.query.filter_by(id=group_id).first()
     if group is None:
         return failure_response("Group not found")
@@ -61,6 +67,7 @@ def add_member(user, group_id):
 @groups_bp.route("/api/groups/<int:group_id>/prompts/", methods=["POST"])
 @require_user
 def create_prompt(user, group_id):
+    """Sets this week's prompt for the group. One per week."""
     group = Group.query.filter_by(id=group_id).first()
     if group is None:
         return failure_response("Group not found")
@@ -82,6 +89,8 @@ def create_prompt(user, group_id):
 @groups_bp.route("/api/groups/<int:group_id>/prompts/", methods=["GET"])
 @require_user
 def get_prompts(user, group_id):
+    """Returns every prompt in the group with its answers, newest week first.
+    All answers come back; the apps blur them until you've answered."""
     group = Group.query.filter_by(id=group_id).first()
     if group is None:
         return failure_response("Group not found")

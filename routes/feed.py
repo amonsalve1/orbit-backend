@@ -1,3 +1,5 @@
+"""Catch up: what your friends did since you last looked."""
+
 import time
 
 from flask import Blueprint
@@ -11,6 +13,8 @@ feed_bp = Blueprint("feed", __name__)
 @feed_bp.route("/api/feed/", methods=["GET"])
 @require_user
 def get_feed(user):
+    """Returns what happened since you last marked the feed seen, newest first: new shelf items
+    from friends, replies to your items, and capsules sent to you."""
     since = user.last_feed_at or 0
     friend_ids = [f.receiver_id if f.sender_id == user.id else f.sender_id for f in accepted_friendships(user.id)]
     friends = {friend.id: friend for friend in User.query.filter(User.id.in_(friend_ids)).all()}
@@ -49,6 +53,7 @@ def get_feed(user):
 @feed_bp.route("/api/feed/seen/", methods=["POST"])
 @require_user
 def mark_feed_seen(user):
+    """Marks the feed as seen now, which also clears has_new on the friends list."""
     user.last_feed_at = int(time.time())
     db.session.commit()
     return success_response({"last_feed_at": user.last_feed_at})

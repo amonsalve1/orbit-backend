@@ -1,3 +1,6 @@
+"""Search across four outside catalogs. Every result is saved to the catalog table,
+and every search is cached so the same one never calls out twice."""
+
 import os
 
 import requests
@@ -6,6 +9,7 @@ from db import db, Catalog, SearchCache
 
 
 def upsert_catalog(kind, source, source_id, title, subtitle, image_url):
+    """Returns the catalog row for this source and id, creating it or refreshing its details."""
     row = Catalog.query.filter_by(source=source, source_id=source_id).first()
     if row is None:
         row = Catalog(kind=kind, source=source, source_id=source_id, title=title, subtitle=subtitle, image_url=image_url)
@@ -18,6 +22,7 @@ def upsert_catalog(kind, source, source_id, title, subtitle, image_url):
 
 
 def search_music(query):
+    """Searches songs on the iTunes Search API. No key needed."""
     response = requests.get(
         "https://itunes.apple.com/search",
         params={"term": query, "media": "music", "entity": "song", "limit": 20},
@@ -38,6 +43,7 @@ def search_music(query):
 
 
 def search_books(query):
+    """Searches books on Open Library. No key needed."""
     response = requests.get(
         "https://openlibrary.org/search.json",
         params={"q": query, "limit": 20, "fields": "key,title,author_name,cover_i"},
@@ -59,6 +65,7 @@ def search_books(query):
 
 
 def search_games(query):
+    """Searches games on RAWG. Needs RAWG_API_KEY."""
     response = requests.get(
         "https://api.rawg.io/api/games",
         params={"key": os.environ.get("RAWG_API_KEY"), "search": query, "page_size": 20},
@@ -79,6 +86,7 @@ def search_games(query):
 
 
 def search_shows(query):
+    """Searches TV shows on TMDB. Needs TMDB_TOKEN."""
     response = requests.get(
         "https://api.themoviedb.org/3/search/tv",
         params={"query": query},
@@ -105,14 +113,18 @@ API_KEYS = {"game": "RAWG_API_KEY", "show": "TMDB_TOKEN"}
 
 
 def is_configured(kind):
+    """True if this kind needs no key or its key is set."""
     return kind not in API_KEYS or bool(os.environ.get(API_KEYS[kind]))
 
 
 def normalise(query):
+    """Lowercases the query and collapses spaces, so "Low " and "low" share a cache entry."""
     return " ".join(query.lower().split())
 
 
 def search(kind, query):
+    """Returns catalog rows for a search, from the cache if it was seen before.
+    Raises requests.RequestException if the provider fails."""
     query = normalise(query)
     cache = db.session.query(SearchCache).filter_by(kind=kind, query=query).first()
     if cache is not None:

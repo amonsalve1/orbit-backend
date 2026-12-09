@@ -1,3 +1,5 @@
+"""Helpers shared by the routes: responses, auth, friendships, events and dates."""
+
 import datetime
 import json
 from functools import wraps
@@ -8,10 +10,12 @@ from db import db, User, Event, Friendship
 
 
 def success_response(data, code=200):
+    """Returns data as JSON with a status code."""
     return json.dumps(data), code
 
 
 def failure_response(message, code=404):
+    """Returns {"error": message} with a status code, 404 by default."""
     return json.dumps({"error": message}), code
 
 
@@ -33,6 +37,7 @@ def is_id(value):
 
 
 def extract_token(request):
+    """Returns the token from an "Authorization: Bearer <token>" header, or None."""
     auth_header = request.headers.get("Authorization")
     if auth_header is None:
         return None
@@ -43,6 +48,8 @@ def extract_token(request):
 
 
 def require_user(route):
+    """Decorator for routes that need you logged in. Looks up the session token and passes the
+    user in as the first argument, or returns 401 before the route runs."""
     @wraps(route)
     def wrapper(*args, **kwargs):
         session_token = extract_token(request)
@@ -57,10 +64,12 @@ def require_user(route):
 
 
 def pair_key(user_a_id, user_b_id):
+    """Returns a key for two users that is the same either way round, like "3:7"."""
     return "%d:%d" % (min(user_a_id, user_b_id), max(user_a_id, user_b_id))
 
 
 def log_event(actor_id, target_id, kind, ref_id):
+    """Adds an event for two users to the session. The caller commits."""
     event = Event(
         actor_id=actor_id,
         target_id=target_id,
@@ -73,6 +82,8 @@ def log_event(actor_id, target_id, kind, ref_id):
 
 
 def find_friendship(user_a_id, user_b_id):
+    """Returns the friendship between two users in either direction, pending or accepted.
+    Declined requests are ignored."""
     return Friendship.query.filter(
         db.or_(
             db.and_(Friendship.sender_id == user_a_id, Friendship.receiver_id == user_b_id),
@@ -83,6 +94,7 @@ def find_friendship(user_a_id, user_b_id):
 
 
 def are_friends(user_a_id, user_b_id):
+    """True if two users have an accepted friendship."""
     friendship = find_friendship(user_a_id, user_b_id)
     return friendship is not None and friendship.accepted is True
 
@@ -112,6 +124,7 @@ def parse_timestamp(value):
 
 
 def accepted_friendships(user_id):
+    """Returns every accepted friendship the user is part of."""
     return Friendship.query.filter(
         db.or_(Friendship.sender_id == user_id, Friendship.receiver_id == user_id),
         Friendship.accepted == True,
@@ -130,6 +143,7 @@ def friendship_error(user, friendship):
 
 
 def overlap(user_a, user_b):
+    """Returns the soonest upcoming window when both users are home, or None."""
     today = datetime.date.today()
     best = None
     for a in user_a.home_dates:

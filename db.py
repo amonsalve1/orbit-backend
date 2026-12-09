@@ -1,3 +1,5 @@
+"""Every table in the app. Each model has serialize(), and models nested inside others use simple_serialize()."""
+
 import datetime
 import hashlib
 import os
@@ -17,6 +19,7 @@ memberships = db.Table(
 
 
 class User(db.Model):
+    """Someone with an account. Holds their profile, password digest and session tokens."""
     __tablename__ = "users"
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     name = db.Column(db.String, nullable=False)
@@ -50,6 +53,7 @@ class User(db.Model):
         return hashlib.sha1(os.urandom(64)).hexdigest()
 
     def renew_session(self):
+        """Gives the user a new session token that lasts a day, and a new refresh token."""
         self.session_token = self._urlsafe_base_64()
         self.session_expiration = datetime.datetime.now() + datetime.timedelta(days=1)
         self.refresh_token = self._urlsafe_base_64()
@@ -58,12 +62,14 @@ class User(db.Model):
         return bcrypt.checkpw(password.encode("utf8"), self.password_digest.encode("utf8"))
 
     def verify_session_token(self, session_token):
+        """True if the token matches and hasn't expired."""
         return session_token == self.session_token and datetime.datetime.now() < self.session_expiration
 
     def verify_refresh_token(self, refresh_token):
         return refresh_token == self.refresh_token
 
     def session_serialize(self):
+        """The user plus their tokens. Returned when you sign up, log in or refresh."""
         return {
             "user": self.serialize(),
             "session_token": self.session_token,
@@ -93,6 +99,8 @@ class User(db.Model):
 
 
 class Friendship(db.Model):
+    """A friend request between two users. accepted is None while pending, then True or False.
+    check_in_days is the goal for how often to connect, None means the default of 14."""
     __tablename__ = "friendships"
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     sender_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
@@ -121,6 +129,7 @@ class Friendship(db.Model):
 
 
 class Interaction(db.Model):
+    """A call, text or hangout one friend logged. Counts as connecting for both of you."""
     __tablename__ = "interactions"
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     friendship_id = db.Column(db.Integer, db.ForeignKey("friendships.id"), nullable=False)
@@ -150,6 +159,8 @@ class Interaction(db.Model):
 
 
 class Event(db.Model):
+    """A log of something one friend did with another, keyed by pair_key.
+    The orbit reads verdict and answer events to find when you last connected."""
     __tablename__ = "events"
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     actor_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
@@ -179,6 +190,7 @@ class Event(db.Model):
 
 
 class HomeDate(db.Model):
+    """A date range when a user is home."""
     __tablename__ = "home_dates"
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
@@ -200,6 +212,7 @@ class HomeDate(db.Model):
 
 
 class Plan(db.Model):
+    """A plan between the person who made it and one friend. The date is optional."""
     __tablename__ = "plans"
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     creator_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
@@ -226,6 +239,8 @@ class Plan(db.Model):
 
 
 class Catalog(db.Model):
+    """One song, book, game or show from an outside catalog, shared by everyone.
+    Unique on source and source_id, so the same song found twice is one row."""
     __tablename__ = "catalog"
     __table_args__ = (db.UniqueConstraint("source", "source_id"),)
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
@@ -255,6 +270,7 @@ class Catalog(db.Model):
 
 
 class SearchCache(db.Model):
+    """Remembers which catalog rows a search returned, by kind and normalised query."""
     __tablename__ = "search_cache"
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     kind = db.Column(db.String, nullable=False)
@@ -279,6 +295,7 @@ class SearchCache(db.Model):
 
 
 class Item(db.Model):
+    """A catalog row on someone's shelf."""
     __tablename__ = "items"
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
@@ -304,6 +321,7 @@ class Item(db.Model):
 
 
 class Reply(db.Model):
+    """A friend's reply to an item on your shelf."""
     __tablename__ = "replies"
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     item_id = db.Column(db.Integer, db.ForeignKey("items.id"), nullable=False)
@@ -329,6 +347,7 @@ class Reply(db.Model):
 
 
 class Send(db.Model):
+    """A capsule: a catalog row sent to a friend with a note. verdict is None until they react."""
     __tablename__ = "sends"
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     sender_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
@@ -349,6 +368,7 @@ class Send(db.Model):
         self.timestamp = int(time.time())
 
     def serialize(self, viewer_id):
+        """Hides the note from the receiver until they give a verdict. The sender always sees it."""
         locked = viewer_id != self.sender_id and self.verdict is None
         return {
             "id": self.id,
@@ -363,6 +383,7 @@ class Send(db.Model):
 
 
 class Question(db.Model):
+    """A question for one pair of friends, with up to two answers."""
     __tablename__ = "questions"
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     pair_key = db.Column(db.String, nullable=False, index=True)
@@ -374,6 +395,7 @@ class Question(db.Model):
         self.text = kwargs.get("text")
 
     def serialize(self, viewer_id):
+        """Your answer is mine, theirs stays None until you've answered too."""
         mine = None
         theirs = None
         for answer in self.answers:
@@ -390,6 +412,7 @@ class Question(db.Model):
 
 
 class QuestionAnswer(db.Model):
+    """One person's answer to a pair question."""
     __tablename__ = "question_answers"
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     question_id = db.Column(db.Integer, db.ForeignKey("questions.id"), nullable=False)
@@ -411,6 +434,7 @@ class QuestionAnswer(db.Model):
 
 
 class Group(db.Model):
+    """A group of friends. Members are linked through the memberships table."""
     __tablename__ = "groups"
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     name = db.Column(db.String, nullable=False)
@@ -432,6 +456,7 @@ class Group(db.Model):
 
 
 class Prompt(db.Model):
+    """A group's prompt for one week. week_start is the Monday of that week."""
     __tablename__ = "prompts"
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     group_id = db.Column(db.Integer, db.ForeignKey("groups.id"), nullable=False)
@@ -456,6 +481,7 @@ class Prompt(db.Model):
 
 
 class Answer(db.Model):
+    """One member's photo and/or voice answer to a prompt. One per person per prompt."""
     __tablename__ = "answers"
     __table_args__ = (db.UniqueConstraint("prompt_id", "user_id"),)
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
@@ -485,6 +511,7 @@ class Answer(db.Model):
 
 
 class Episode(db.Model):
+    """The stitched audio for a past week's prompt."""
     __tablename__ = "episodes"
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     prompt_id = db.Column(db.Integer, db.ForeignKey("prompts.id"), nullable=False, unique=True)

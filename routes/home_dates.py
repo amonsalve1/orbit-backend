@@ -1,3 +1,5 @@
+"""When you're home, and when that overlaps with your friends."""
+
 from flask import Blueprint
 
 from db import db, User, HomeDate
@@ -9,6 +11,7 @@ home_dates_bp = Blueprint("home_dates", __name__)
 @home_dates_bp.route("/api/home-dates/", methods=["GET"])
 @require_user
 def get_home_dates(user):
+    """Returns your home dates, earliest first."""
     home_dates = HomeDate.query.filter_by(user_id=user.id).order_by(HomeDate.start_date).all()
     return success_response({"home_dates": [h.serialize() for h in home_dates]})
 
@@ -16,6 +19,7 @@ def get_home_dates(user):
 @home_dates_bp.route("/api/home-dates/", methods=["POST"])
 @require_user
 def create_home_date(user):
+    """Adds a range when you're home. 409 if you already have the same range."""
     body = get_json_body()
     if body is None:
         return failure_response("Request body must be a JSON object", 400)
@@ -41,6 +45,7 @@ def create_home_date(user):
 @home_dates_bp.route("/api/home-dates/<int:home_date_id>/", methods=["PATCH"])
 @require_user
 def update_home_date(user, home_date_id):
+    """Changes the start or end of a home date."""
     home_date = HomeDate.query.filter_by(id=home_date_id).first()
     if home_date is None:
         return failure_response("Home date not found")
@@ -69,6 +74,7 @@ def update_home_date(user, home_date_id):
 @home_dates_bp.route("/api/home-dates/<int:home_date_id>/", methods=["DELETE"])
 @require_user
 def delete_home_date(user, home_date_id):
+    """Deletes a home date and returns it."""
     home_date = HomeDate.query.filter_by(id=home_date_id).first()
     if home_date is None:
         return failure_response("Home date not found")
@@ -104,4 +110,5 @@ def friend_overlaps(user):
 @home_dates_bp.route("/api/overlaps/", methods=["GET"])
 @require_user
 def get_overlaps(user):
+    """Returns the friends you'll be home at the same time as."""
     return success_response({"overlaps": friend_overlaps(user)})

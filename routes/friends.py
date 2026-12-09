@@ -1,3 +1,5 @@
+"""Friend requests and the friends list."""
+
 import json
 
 from flask import Blueprint, request
@@ -13,6 +15,9 @@ friends_bp = Blueprint("friends", __name__)
 @friends_bp.route("/api/friends/", methods=["GET"])
 @require_user
 def get_friends(user):
+    """Returns your friends and the requests waiting for you.
+    Each friend has their ring, whether they're here now, and has_new if they've done something
+    since you last opened the feed."""
     friendships = Friendship.query.filter(
         db.or_(Friendship.sender_id == user.id, Friendship.receiver_id == user.id),
         Friendship.accepted == True,
@@ -57,6 +62,7 @@ def get_friends(user):
 @friends_bp.route("/api/friends/", methods=["POST"])
 @require_user
 def send_friend_request(user):
+    """Sends a friend request by username. 403 for yourself or if a request already exists."""
     body = json.loads(request.data)
     username = body.get("username")
     if username is None:
@@ -77,6 +83,7 @@ def send_friend_request(user):
 @friends_bp.route("/api/friends/<int:friendship_id>/", methods=["POST"])
 @require_user
 def answer_friend_request(user, friendship_id):
+    """Accepts or declines a request sent to you. It can only be answered once."""
     friendship = Friendship.query.filter_by(id=friendship_id).first()
     if friendship is None:
         return failure_response("Friend request not found")
@@ -96,6 +103,7 @@ def answer_friend_request(user, friendship_id):
 @friends_bp.route("/api/friends/<int:friend_id>/", methods=["DELETE"])
 @require_user
 def remove_friend(user, friend_id):
+    """Removes a friend by their user id and returns the deleted friendship."""
     friendship = find_friendship(user.id, friend_id)
     if friendship is None or not friendship.accepted:
         return failure_response("Friend not found")
