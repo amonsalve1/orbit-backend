@@ -1,4 +1,12 @@
-# orbit backend
+<p align="center">
+  <img src="docs/readme/banner.jpg" width="100%" alt="Overall winner of the Cornell AppDev Hack Challenge. orbit backend: who do you want to keep in your orbit? Next to it, the app's orbit: mood planets with little faces on three rings around you.">
+</p>
+
+<h2 align="center">Overall winner of the Cornell AppDev Hack Challenge</h2>
+
+<p align="center">
+  <sub>Fall 2026</sub>
+</p>
 
 The Flask API behind [Orbit](https://github.com/amonsalve1/orbit), an app for
 the friends who moved away. Orbit counts the days since you last connected with
